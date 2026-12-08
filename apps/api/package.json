@@ -1,0 +1,1 @@
+{ "name": "@medichain/api", "private": true, "version": "0.1.0", "dependencies": { "@medichain/shared": "0.1.0" } }
