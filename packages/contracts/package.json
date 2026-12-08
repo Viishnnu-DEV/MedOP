@@ -1,1 +1,1 @@
-{ "name": "@medichain/contracts", "private": true, "version": "0.1.0" }
+{"name":"@medichain/contracts","private":true,"version":"0.1.0","dependencies":{"@nomicfoundation/hardhat-chai-matchers":"^2.0.8","@nomicfoundation/hardhat-ethers":"^3.0.8","@types/chai":"^4.3.20","@types/mocha":"^10.0.10","chai":"^4.5.0","ethers":"^6.17.0","hardhat":"^2.26.5","solc":"^0.8.20","ts-node":"^10.9.2"},"scripts":{"test":"hardhat test","node":"node scripts/node.mjs","deploy":"hardhat run scripts/deploy.ts --network localhost"}}
