@@ -30,6 +30,8 @@ Use [the demo walkthrough](docs/DEMO.md) for the accounts and `GM-014` scenario.
 
 Configuration placeholders are in `.env.example`. `DATABASE_URL` is for migration and setup; `APP_DATABASE_URL` is for the runtime login. Keep signer configuration in backend secret storage. The frontend only needs `VITE_API_URL`. The local API health endpoint is `http://localhost:4000/api/health`.
 
+The Playwright smoke test runs against separate local ports (4400, 5174 and 18545), a disposable schema and a real Hardhat node. Install Chromium once with `npx playwright install chromium` (on Windows the suite also supports an installed Chrome). `npm test` includes the browser flow. Leave Docker running.
+
 See [architecture](docs/ARCHITECTURE.md), [privacy](docs/PRIVACY.md) and [implementation decisions](docs/DECISIONS.md).
 
 This is a synthetic-data proof of concept, not legal advice or a compliance certification. Deployment in a hospital, including under India’s DPDP Act 2023 and hospital data-governance rules, requires independent legal, privacy and security review and a smart-contract audit.

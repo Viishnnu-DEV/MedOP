@@ -28,7 +28,6 @@ if (test) {
     throw Error('Missing isolated E2E schema.');
   db.searchParams.set('schema', schema);
   process.env.DATABASE_URL = db.href;
-  process.env.APP_DATABASE_URL = db.href;
   Object.assign(process.env, {
     PORT: '4400',
     WEB_PORT: '5174',
@@ -83,7 +82,11 @@ async function ready() {
 }
 try {
   run('docker', ['compose', 'up', '-d', '--wait', 'postgres']);
-  run(node, [prisma, 'generate', '--schema', schema]);
+  const generated = resolve(root, 'node_modules/.prisma/client/schema.prisma');
+  const schemaText = (p) =>
+    readFileSync(p, 'utf8').replace(/\r\n/g, '\n').trim();
+  if (!existsSync(generated) || schemaText(generated) !== schemaText(schema))
+    run(node, [prisma, 'generate', '--schema', schema]);
   run(node, [
     prisma,
     'migrate',
@@ -94,9 +97,12 @@ try {
     schema,
   ]);
   run(node, [require.resolve('tsx/cli'), 'apps/api/prisma/seed.ts']);
-  if (!test) {
-    run(node, ['scripts/runtime-role.mjs']);
-    config({ quiet: true });
+  run(node, ['scripts/runtime-role.mjs']);
+  config({ quiet: true });
+  if (test) {
+    const app = new URL(process.env.APP_DATABASE_URL);
+    app.searchParams.set('schema', process.env.E2E_SCHEMA);
+    process.env.APP_DATABASE_URL = app.href;
   }
   run(node, [hardhat, 'compile'], contracts);
   if (!(await ready())) {
@@ -144,6 +150,8 @@ try {
       'Local demo database reseeded and contract deployed.\n',
     );
   } else {
+    process.env.DATABASE_URL = process.env.APP_DATABASE_URL;
+    delete process.env.POSTGRES_PASSWORD;
     const api = start(
       ['--import', 'tsx', 'src/index.ts'],
       resolve(root, 'apps/api'),

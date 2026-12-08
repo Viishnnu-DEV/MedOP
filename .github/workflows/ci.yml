@@ -20,4 +20,5 @@ jobs:
           npx prisma generate --schema apps/api/prisma/schema.prisma
           npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
           npm run db:seed
+      - run: npx playwright install --with-deps chromium
       - run: npm run ci
