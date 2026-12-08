@@ -8,14 +8,16 @@ import { idParam,missing } from '../hospitals/router';
 import { limit } from '../auth/router';
 import { issue,issueInput,summary,scope,conflict } from './service';
 import { qrCard,qrHash,reference } from '../../lib/qr';
+import { publish } from '../../realtime/events';
+import { position } from '../queue/position';
 export const tokens=Router();
 const log=pino({base:undefined});
-tokens.post('/tokens',authenticated,roles('PATIENT','RECEPTIONIST'),limit(100),validate(issueInput),async(_req,res)=>res.status(201).json(await issue(res.locals.user,res.locals.input.body)));
+tokens.post('/tokens',authenticated,roles('PATIENT','RECEPTIONIST'),limit(100),validate(issueInput),async(_req,res)=>{const t=await issue(res.locals.user,res.locals.input.body);publish(t);res.status(201).json(t);});
 tokens.get('/me/tokens',authenticated,roles('PATIENT'),validate(),async(_req,res)=>res.json((await db.opToken.findMany({where:scope(res.locals.user),orderBy:{createdAt:'desc'}})).map(summary)));
 tokens.get('/tokens/:id',authenticated,validate(undefined,idParam),async(_req,res)=>{
   const t=await db.opToken.findFirst({where:{...scope(res.locals.user),id:res.locals.input.params.id}});
   if(!t)throw missing();
-  res.json(summary(t));
+  res.json({...summary(t),...await position(t)});
 });
 tokens.post('/tokens/:id/qr/regenerate',authenticated,roles('PATIENT','RECEPTIONIST'),validate(undefined,idParam),async(_req,res)=>{
   const raw=reference();

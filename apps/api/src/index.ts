@@ -1,2 +1,6 @@
 import { app } from './app';
-app.listen(4000, '127.0.0.1');
+import { createServer } from 'node:http';
+import { realtime } from './realtime/socket';
+const server=createServer(app);
+realtime(server);
+server.listen(4000,'127.0.0.1');
