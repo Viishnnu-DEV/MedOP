@@ -13,6 +13,9 @@ jobs:
       - name: Prepare disposable PostgreSQL database
         run: |
           cp .env.example .env
+          export JWT_SECRET="$(openssl rand -hex 32)" JWT_REFRESH_SECRET="$(openssl rand -hex 32)"
+          echo "JWT_SECRET=$JWT_SECRET" >> "$GITHUB_ENV"
+          echo "JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET" >> "$GITHUB_ENV"
           npm run db:up
           npx prisma generate --schema apps/api/prisma/schema.prisma
           npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
