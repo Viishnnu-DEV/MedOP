@@ -5,6 +5,8 @@ import cookieParser from 'cookie-parser';
 import { env } from './config';
 import { errorHandler, HttpError } from './middleware/http';
 import { authRouter } from './modules/auth/router';
+import { directory } from './modules/hospitals/router';
+import { admin } from './modules/admin/router';
 export const app = express();
 app.disable('x-powered-by');
 app.use(
@@ -23,6 +25,8 @@ app.use((req, _res, next) => {
   next();
 });
 app.use('/api/auth', authRouter);
+app.use('/api', directory);
+app.use('/api/admin', admin);
 app.use((_req, _res, next) =>
   next(new HttpError(404, 'NOT_FOUND', 'Not found.')),
 );
