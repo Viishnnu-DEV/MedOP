@@ -27,7 +27,8 @@ it('enforces registration role, CSRF and session rotation and revocation', async
     .send(credentials)
     .expect(201);
   expect(registered.body.user.role).toBe('PATIENT');
-  const cookies = ([] as string[]).concat(registered.headers['set-cookie'] ?? [])
+  const cookies = ([] as string[])
+    .concat(registered.headers['set-cookie'] ?? [])
     .map((s) => s.split(';')[0])
     .join('; ');
   await agent.get('/api/auth/me').expect(200);

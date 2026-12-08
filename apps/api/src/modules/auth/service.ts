@@ -1,6 +1,6 @@
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { db } from '../../db';
 import { env } from '../../config';
 import { HttpError } from '../../middleware/http';
@@ -16,6 +16,11 @@ const digest = (v: string) => createHash('sha256').update(v).digest('hex');
 const fallback = argon2.hash(randomUUID(), { type: argon2.argon2id });
 export class AuthService {
   async login(identifier: string, password: string) {
+    const key = createHmac('sha256', env.JWT_SECRET)
+      .update(identifier)
+      .digest('hex');
+    const blocked = await db.loginBackoff.findUnique({ where: { key } });
+    if (blocked && blocked.retryAt > new Date()) throw unauthorized();
     const user = await db.user.findFirst({
       where: { OR: [{ email: identifier }, { phone: identifier }] },
     });
@@ -23,7 +28,13 @@ export class AuthService {
       user?.passwordHash ?? (await fallback),
       password,
     );
-    if (!match || !user?.isActive) throw unauthorized();
+    if (!match || !user?.isActive) {
+      await db.$executeRaw`INSERT INTO login_backoff(login_key,failures,retry_at) VALUES(${key},1,now())
+        ON CONFLICT(login_key) DO UPDATE SET failures=least(login_backoff.failures+1,12),
+        retry_at=now() + CASE WHEN login_backoff.failures>=4 THEN interval '1 second' * power(2,least(login_backoff.failures-4,8)) ELSE interval '0 seconds' END`;
+      throw unauthorized();
+    }
+    await db.loginBackoff.deleteMany({ where: { key } });
     return user.id;
   }
   async register(data: {

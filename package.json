@@ -5,6 +5,8 @@
   "engines": { "node": "20.x" },
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "demo:reset": "node scripts/dev.mjs --reset",
     "db:up": "docker compose up -d --wait postgres",
     "db:migrate": "prisma migrate dev --schema apps/api/prisma/schema.prisma",
     "db:seed": "tsx apps/api/prisma/seed.ts",

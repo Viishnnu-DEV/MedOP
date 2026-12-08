@@ -61,7 +61,7 @@ model Hospital {
 }
 
 model User {
-  sessions Session[]
+  sessions     Session[]
   id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   role         Role               @default(PATIENT)
   displayName  String             @map("display_name")
@@ -81,11 +81,20 @@ model User {
 }
 
 model Session {
-  digest String @id
-  userId String @map("user_id") @db.Uuid
-  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  digest    String   @id
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
   @@map("sessions")
+}
+
+model LoginBackoff {
+  key      String   @id @map("login_key")
+  failures Int      @default(0)
+  retryAt  DateTime @default(now()) @map("retry_at") @db.Timestamptz(3)
+
+  @@map("login_backoff")
 }
 
 model Department {

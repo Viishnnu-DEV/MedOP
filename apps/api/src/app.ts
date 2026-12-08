@@ -9,6 +9,9 @@ import { directory } from './modules/hospitals/router';
 import { tokens } from './modules/tokens/router';
 import { queue } from './modules/queue/router';
 import { auditRouter } from './modules/audit/router';
+import { validate } from './middleware/http';
+import { db } from './db';
+import { chainClient } from './blockchain/chainClient';
 import { admin } from './modules/admin/router';
 export const app = express();
 app.disable('x-powered-by');
@@ -30,8 +33,21 @@ app.use((req, _res, next) => {
 app.use('/api/auth', authRouter);
 app.use('/api', directory);
 app.use('/api', tokens);
-app.use('/api',queue);
-app.use('/api',auditRouter);
+app.use('/api', queue);
+app.use('/api', auditRouter);
+app.get('/api/health', validate(), async (_req, res) => {
+  const [database, chain] = await Promise.allSettled([
+    db.$queryRaw`SELECT 1`,
+    chainClient().read('0x' + '0'.repeat(64)),
+  ]);
+  res
+    .status(database.status === 'fulfilled' ? 200 : 503)
+    .json({
+      live: true,
+      database: database.status === 'fulfilled' ? 'up' : 'down',
+      chain: chain.status === 'fulfilled' ? 'up' : 'down',
+    });
+});
 app.use('/api/admin', admin);
 app.use((_req, _res, next) =>
   next(new HttpError(404, 'NOT_FOUND', 'Not found.')),

@@ -8,8 +8,15 @@ import { validate, HttpError } from '../../middleware/http';
 import { idParam, missing } from '../hospitals/router';
 export const admin = Router();
 admin.use(authenticated);
-admin.get('/analytics',roles('ADMIN'),validate(),async(_req,res)=>{
-  const rows=await db.$queryRaw<{day:string;tokens:number;noShowPercent:number;avgConsultMinutes:number|null}[]>`
+admin.get('/analytics', roles('ADMIN'), validate(), async (_req, res) => {
+  const rows = await db.$queryRaw<
+    {
+      day: string;
+      tokens: number;
+      noShowPercent: number;
+      avgConsultMinutes: number | null;
+    }[]
+  >`
     SELECT to_char(t.service_date,'YYYY-MM-DD') AS day,count(*)::int AS tokens,
       (100.0*count(*) FILTER (WHERE t.status='NO_SHOW')/count(*))::float8 AS "noShowPercent",
       avg(extract(epoch from (dur.finished-dur.started))/60)::float8 AS "avgConsultMinutes"
