@@ -12,6 +12,11 @@ import { publish } from '../../realtime/events';
 import { position } from '../queue/position';
 export const tokens=Router();
 const log=pino({base:undefined});
+tokens.post('/patients/lookup',authenticated,roles('RECEPTIONIST'),limit(20),validate(z.object({identifier:z.string().trim().toLowerCase().min(1).max(254)}).strict()),async(_req,res)=>{
+  const identifier=res.locals.input.body.identifier;
+  const patient=await db.user.findFirst({where:{role:'PATIENT',isActive:true,OR:[{email:identifier},{phone:identifier}]},select:{id:true}});
+  if(!patient)throw missing();res.json(patient);
+});
 tokens.post('/tokens',authenticated,roles('PATIENT','RECEPTIONIST'),limit(100),validate(issueInput),async(_req,res)=>{const t=await issue(res.locals.user,res.locals.input.body);publish(t);res.status(201).json(t);});
 tokens.get('/me/tokens',authenticated,roles('PATIENT'),validate(),async(_req,res)=>res.json((await db.opToken.findMany({where:scope(res.locals.user),orderBy:{createdAt:'desc'}})).map(summary)));
 tokens.get('/tokens/:id',authenticated,validate(undefined,idParam),async(_req,res)=>{

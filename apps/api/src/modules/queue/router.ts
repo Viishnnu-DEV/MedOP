@@ -13,6 +13,10 @@ import { departmentFor } from './access';
 import { queuePolicy } from './queuePolicy';
 import { publish } from '../../realtime/events';
 export const queue=Router();
+queue.get('/me/departments',authenticated,roles('DOCTOR','RECEPTIONIST','QUEUE_MANAGER','ADMIN'),validate(),async(_req,res)=>{
+  const user=res.locals.user;
+  res.json(await db.department.findMany({where:{hospitalId:user.hospitalId,isActive:true,...(user.role==='DOCTOR'?{assignments:{some:{userId:user.id}}}:{})},select:{id:true,name:true,code:true,tokenIssuanceOpen:true}}));
+});
 const query=z.object({date:z.string().date().optional()}).strict();
 async function apply(tx:Prisma.TransactionClient,id:string,actor:Actor,target:TokenStatus,reason?:string){
   const t=await tx.opToken.findFirst({where:{id,...scope(actor)},include:{department:true}});
