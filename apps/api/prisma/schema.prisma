@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  RECEPTIONIST
+  DOCTOR
+  QUEUE_MANAGER
+  ADMIN
+  AUDITOR
+}
+
+enum Status {
+  WAITING
+  CALLED
+  IN_CONSULTATION
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum EventType {
+  TOKEN_ISSUED
+  TOKEN_CALLED
+  CONSULTATION_STARTED
+  CONSULTATION_COMPLETED
+  TOKEN_CANCELLED
+  TOKEN_NO_SHOW
+  TOKEN_REQUEUED
+  CORRECTION_RECORDED
+}
+
+enum EventAnchorStatus {
+  PENDING
+  ANCHORED
+  FAILED
+}
+
+enum AnchorStatus {
+  PENDING
+  SUBMITTED
+  CONFIRMED
+  FAILED
+}
+
+model Hospital {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  address     String
+  isActive    Boolean      @default(true) @map("is_active")
+  staff       User[]
+  departments Department[]
+
+  @@map("hospitals")
+}
+
+model User {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  role         Role               @default(PATIENT)
+  displayName  String             @map("display_name")
+  phone        String?            @unique
+  email        String?            @unique
+  passwordHash String             @map("password_hash")
+  hospitalId   String?            @map("hospital_id") @db.Uuid
+  hospital     Hospital?          @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  isActive     Boolean            @default(true) @map("is_active")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  assignments  DoctorAssignment[]
+  tokens       OpToken[]
+  events       QueueEvent[]
+  actions      AdminAuditLog[]
+
+  @@map("users")
+}
+
+model Department {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicRef         String              @unique @default(dbgenerated("gen_random_uuid()")) @map("public_ref") @db.Uuid
+  hospitalId        String              @map("hospital_id") @db.Uuid
+  hospital          Hospital            @relation(fields: [hospitalId], references: [id])
+  name              String
+  code              String
+  serviceHours      Json                @default("{}") @map("service_hours")
+  avgConsultMinutes Int                 @default(10) @map("avg_consult_minutes")
+  maxTokensPerDay   Int?                @map("max_tokens_per_day")
+  tokenIssuanceOpen Boolean             @default(true) @map("token_issuance_open")
+  allowRequeue      Boolean             @default(false) @map("allow_requeue")
+  isActive          Boolean             @default(true) @map("is_active")
+  assignments       DoctorAssignment[]
+  counters          DepartmentCounter[]
+  tokens            OpToken[]
+
+  @@unique([hospitalId, code])
+  @@unique([id, hospitalId])
+  @@map("departments")
+}
+
+model DoctorAssignment {
+  userId       String     @map("user_id") @db.Uuid
+  departmentId String     @map("department_id") @db.Uuid
+  user         User       @relation(fields: [userId], references: [id])
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  @@id([userId, departmentId])
+  @@map("doctor_assignments")
+}
+
+model DepartmentCounter {
+  departmentId String     @map("department_id") @db.Uuid
+  department   Department @relation(fields: [departmentId], references: [id])
+  serviceDate  DateTime   @map("service_date") @db.Date
+  lastNumber   Int        @default(0) @map("last_number")
+
+  @@id([departmentId, serviceDate])
+  @@map("department_counters")
+}
+
+model OpToken {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenNumber     String       @map("token_number")
+  sequence        Int
+  patientId       String       @map("patient_id") @db.Uuid
+  patient         User         @relation(fields: [patientId], references: [id])
+  departmentId    String       @map("department_id") @db.Uuid
+  hospitalId      String       @map("hospital_id") @db.Uuid
+  department      Department   @relation(fields: [departmentId, hospitalId], references: [id, hospitalId])
+  serviceDate     DateTime     @map("service_date") @db.Date
+  status          Status       @default(WAITING)
+  qrReferenceHash String       @unique @map("qr_reference_hash")
+  qrExpiresAt     DateTime     @map("qr_expires_at") @db.Timestamptz(3)
+  publicRef       String       @unique @default(dbgenerated("gen_random_uuid()")) @map("public_ref") @db.Uuid
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  events          QueueEvent[]
+
+  @@unique([hospitalId, departmentId, serviceDate, tokenNumber])
+  @@unique([departmentId, serviceDate, sequence])
+  @@map("op_tokens")
+}
+
+model QueueEvent {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenId         String            @map("token_id") @db.Uuid
+  token           OpToken           @relation(fields: [tokenId], references: [id])
+  actorId         String?           @map("actor_id") @db.Uuid
+  actor           User?             @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  eventType       EventType         @map("event_type")
+  oldStatus       Status?           @map("old_status")
+  newStatus       Status            @map("new_status")
+  reason          String?
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  eventHash       String            @map("event_hash")
+  anchoringStatus EventAnchorStatus @default(PENDING) @map("anchoring_status")
+  batchId         String?           @map("batch_id")
+  anchor          BlockchainAnchor? @relation(fields: [batchId], references: [batchId], onDelete: Restrict)
+  leafIndex       Int?              @map("leaf_index")
+  merkleProof     Json?             @map("merkle_proof")
+
+  @@unique([batchId, leafIndex])
+  @@index([anchoringStatus, createdAt, id])
+  @@map("queue_events")
+}
+
+model BlockchainAnchor {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batchId         String       @unique @map("batch_id")
+  batchRoot       String       @map("batch_root")
+  eventCount      Int          @map("event_count")
+  transactionHash String?      @map("transaction_hash")
+  network         String
+  contractAddress String       @map("contract_address")
+  submittedAt     DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  confirmedAt     DateTime?    @map("confirmed_at") @db.Timestamptz(3)
+  status          AnchorStatus @default(PENDING)
+  attempts        Int          @default(0)
+  lastError       String?      @map("last_error")
+  retryAt         DateTime     @default(now()) @map("retry_at") @db.Timestamptz(3)
+  events          QueueEvent[]
+
+  @@map("blockchain_anchors")
+}
+
+model AdminAuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  actor      User     @relation(fields: [actorId], references: [id])
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id") @db.Uuid
+  details    Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("admin_audit_log")
+}

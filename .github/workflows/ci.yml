@@ -10,4 +10,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Prepare disposable PostgreSQL database
+        run: |
+          cp .env.example .env
+          npm run db:up
+          npx prisma generate --schema apps/api/prisma/schema.prisma
+          npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+          npm run db:seed
       - run: npm run ci
