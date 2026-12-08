@@ -1,0 +1,36 @@
+import { expect,it } from 'vitest';
+import request from 'supertest';
+import { app } from '../src/app';
+import { db } from '../src/db';
+import { auth } from '../src/modules/auth/service';
+import { qrUrl } from '../src/lib/qr';
+import { canonical,eventHash,type CanonicalEvent } from '../src/lib/canonical';
+
+it('hashes only the versioned public fields and puts only an opaque reference in the QR',()=>{
+  const e={eventId:'00000000-0000-4000-8000-000000000001',eventType:'TOKEN_CALLED',tokenRef:'00000000-0000-4000-8000-000000000002',deptRef:'00000000-0000-4000-8000-000000000003',oldStatus:'WAITING',newStatus:'CALLED',occurredAt:new Date('2026-12-08T10:00:00.000Z')} satisfies CanonicalEvent;
+  const injected={...e,reason:'private',email:'private',patientId:'private',diagnosis:'private',actorId:'private',phone:'private',name:'private'};
+  expect(canonical(injected)).not.toContain('private');
+  expect(eventHash(injected)).toBe('0x90adf51bd64844b03cef76dae7ba5e7d2d138fdd62b95cd75fc4990f1283851f');
+  expect(qrUrl('x'.repeat(43))).toBe(`${process.env.QR_BASE_URL}/v/${'x'.repeat(43)}`);
+});
+it('issues fifty sequential tokens through concurrent HTTP requests and enforces ownership and QR validity',async()=>{
+  const d=await db.department.findFirstOrThrow({where:{code:'GM'}});
+  const users=await db.user.createManyAndReturn({data:Array.from({length:50},(_,i)=>({displayName:'Fixture',email:`load-${i}@demo.test`,passwordHash:'disabled'}))});
+  const sessions:Awaited<ReturnType<typeof auth.issue>>[]=[];
+  for(const u of users) sessions.push(await auth.issue(u.id));
+  const hdr=(i:number)=>({'X-MediChain-Request':'1',Cookie:`access=${sessions[i]!.access}`});
+  const issued=await Promise.all(sessions.map((_,i)=>request(app).post('/api/tokens').set(hdr(i)).send({hospitalId:d.hospitalId,departmentId:d.id}).expect(201)));
+  expect(issued.map(r=>r.body.sequence).sort((a,b)=>a-b)).toEqual(Array.from({length:50},(_,i)=>14+i));
+  expect(await db.queueEvent.count({where:{token:{departmentId:d.id}}})).toBe(50);
+  const token=issued[0]!.body;
+  await request(app).get(`/api/tokens/${token.id}`).set(hdr(1)).expect(404);
+  await request(app).post('/api/tokens').set(hdr(0)).send({hospitalId:d.hospitalId,departmentId:d.id}).expect(409);
+  const reception=request.agent(app);
+  await reception.post('/api/auth/login').set('X-MediChain-Request','1').send({identifier:'reception@demo.test',password:'Demo@12345'}).expect(200);
+  const verify=(reference:string)=>reception.post('/api/tokens/verify').set('X-MediChain-Request','1').send({reference});
+  await verify(token.reference).expect(200);
+  const rotated=await request(app).post(`/api/tokens/${token.id}/qr/regenerate`).set(hdr(0)).expect(200);
+  await verify(token.reference).expect(404);
+  await db.opToken.update({where:{id:token.id},data:{qrExpiresAt:new Date(0)}});
+  await verify(rotated.body.reference).expect(409);
+},90000);
