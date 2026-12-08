@@ -8,6 +8,18 @@ import { validate, HttpError } from '../../middleware/http';
 import { idParam, missing } from '../hospitals/router';
 export const admin = Router();
 admin.use(authenticated);
+admin.get('/analytics',roles('ADMIN'),validate(),async(_req,res)=>{
+  const rows=await db.$queryRaw<{day:string;tokens:number;noShowPercent:number;avgConsultMinutes:number|null}[]>`
+    SELECT to_char(t.service_date,'YYYY-MM-DD') AS day,count(*)::int AS tokens,
+      (100.0*count(*) FILTER (WHERE t.status='NO_SHOW')/count(*))::float8 AS "noShowPercent",
+      avg(extract(epoch from (dur.finished-dur.started))/60)::float8 AS "avgConsultMinutes"
+    FROM op_tokens t
+    LEFT JOIN LATERAL (SELECT max(created_at) FILTER(WHERE event_type='CONSULTATION_STARTED') AS started,
+      max(created_at) FILTER(WHERE event_type='CONSULTATION_COMPLETED') AS finished FROM queue_events WHERE token_id=t.id) dur ON true
+    WHERE t.hospital_id=${res.locals.user.hospitalId}::uuid
+    GROUP BY t.service_date ORDER BY t.service_date DESC LIMIT 30`;
+  res.json(rows);
+});
 const text = z.string().trim().min(1).max(160);
 const h = z
   .object({ name: text, address: text, isActive: z.boolean().optional() })
