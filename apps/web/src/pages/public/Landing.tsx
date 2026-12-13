@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { OrbitChain } from '../../components/OrbitChain';
 import { Icon, Segments } from '../../components/Visual';
 import './landing.css';
+import {tr} from '../../i18n';
+import {StatusPill} from '../../components/ui';
 
 const chapters = ['Check in', 'Follow the queue', 'Verify history'] as const;
 const guide = [
@@ -17,16 +19,17 @@ const questions = [
 ] as const;
 
 export function Landing({ signedIn }: { signedIn: boolean }) {
+  const [demo,next]=useState(0);
   const [chapter, setChapter] = useState<typeof chapters[number]>('Check in');
   const index = chapters.indexOf(chapter), entry = guide[index]!;
   return <div className="arrival">
     <section className="arrival-hero" aria-labelledby="arrival-title">
       <div className="arrival-intro">
         <p className="arrival-kicker"><span/> Outpatient services</p>
-        <h1 id="arrival-title">Your visit,<br/><em>step by step.</em></h1>
+        <h1 id="arrival-title">{tr('Your visit,')}<br/><em>{tr('step by step.')}</em></h1>
         <p className="arrival-lead">Get your digital token, see your place in line, and know when you’re called.</p>
         <div className="arrival-actions">
-          <Link className="button" to={signedIn?'/desk':'/register'}>{signedIn?'Open my desk':'Create patient account'} <Icon name="arrow"/></Link>
+          <Link className="button" to={signedIn?'/desk':'/register'}>{signedIn?'Open my desk':tr('Create patient account')} <Icon name="arrow"/></Link>
           {signedIn?<a href="#visit-guide">Explore the guide ↓</a>:<Link to="/login">Sign in <span aria-hidden="true">↗</span></Link>}
         </div>
       </div>
@@ -34,7 +37,10 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         <div className="studio-label"><span className="studio-star">✳</span> MediChain <b>/</b> OP</div>
         <div className="studio-orbit" aria-hidden="true"/>
         <OrbitChain/>
-        <span className="studio-index" aria-hidden="true">FIG. 01 — LINK STUDY</span>
+        <button className="sample-ticket" title="Advance demo token" onClick={()=>next((demo+1)%4)}>
+          <span><small>DEMO / OUTPATIENT</small><b>GM-014</b></span>
+          <span aria-live="polite"><StatusPill status={['WAITING','CALLED','COMPLETED','VERIFIED'][demo]!}/><small>{['2 ahead','Go to desk','Visit closed','Proof checked'][demo]} · Next ↗</small></span>
+        </button>
       </div>
     </section>
     <nav className="arrival-index" aria-label="Explore this page">
@@ -49,8 +55,10 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       </div>
     </section>
     <section className="arrival-faq" id="visit-questions" aria-labelledby="faq-title">
-      <div className="arrival-heading"><p className="arrival-kicker"><span/> 02 / Good to know</p><h2 id="faq-title">Before your visit.</h2></div>
-      <div>{questions.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+      <div><p className="arrival-kicker"><span/> Privacy by design</p><h2>What goes on-chain?</h2>
+      <p>One digital fingerprint for a batch of events and a random batch ID. Your name and contact details stay off-chain. This helps auditors check history; it does not change your place in line.</p></div>
+      <div><div className="arrival-heading"><p className="arrival-kicker"><span/> 02 / Good to know</p><h2 id="faq-title">Before your visit.</h2></div>
+      <div>{questions.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div></div>
     </section>
   </div>;
 }

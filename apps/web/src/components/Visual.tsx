@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import type { ReactNode } from 'react';
 
 const paths = {
@@ -15,11 +16,11 @@ export function Icon({name}:{name:IconName}){
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
 }
 export function DeskTitle({label,title,detail,icon}:{label:string;title:string;detail:string;icon:IconName}){
-  return <div className="desk-title"><div><p className="eyebrow">{label}</p><h1>{title}</h1><p>{detail}</p></div><span className="title-icon"><Icon name={icon}/></span></div>;
+  return <div className="desk-title"><div><p className="eyebrow">{label}</p><h1>{tr(title)}</h1><p>{detail}</p></div><span className="title-icon"><Icon name={icon}/></span></div>;
 }
 export function Segments<T extends string>({label,items,value,onChange}:{label:string;items:readonly T[];value:T;onChange:(item:T)=>void}){
   return <div className="segments" role="group" aria-label={label}>{items.map(item=><button key={item} type="button" aria-pressed={item===value} onClick={()=>onChange(item)}>{item}</button>)}</div>;
 }
 export function Metric({label,value}:{label:string;value:ReactNode}){
-  return <div className="metric"><span>{label}</span><strong>{value}</strong></div>;
+  return <div className="metric"><span>{label}</span><strong key={String(value)}>{value}</strong></div>;
 }

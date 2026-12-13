@@ -157,7 +157,7 @@ try {
       resolve(root, 'apps/api'),
     );
     const web = start(
-      [resolve(root, 'node_modules/vite/bin/vite.js')],
+      [resolve(root, 'node_modules/vite/bin/vite.js'),...(test&&process.env.OP_MEASURE==='1'?['preview','--port','5174','--host','localhost','--strictPort']:[])],
       resolve(root, 'apps/web'),
     );
     process.stdout.write(`MediChain OP: ${process.env.CORS_ORIGIN}\n`);

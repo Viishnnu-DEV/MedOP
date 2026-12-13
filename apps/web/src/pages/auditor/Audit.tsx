@@ -1,3 +1,4 @@
+import {StatusPill} from '../../components/ui';
 import { useState,lazy,Suspense } from 'react';
 const Insights=lazy(async()=>({default:(await import('../admin/Insights.js')).Insights}));
 import { useMutation } from '@tanstack/react-query';
@@ -36,7 +37,7 @@ function Verification({ r,explorer }: { r: Result;explorer?:string }) {
   return (
     <article className="proof-card">
       <h3 className={'verdict ' + r.verdict}>
-        {r.verdict === 'MISMATCH' ? 'Flagged for investigation' : r.verdict}
+        <span aria-hidden="true">{r.verdict==='VERIFIED'?'✓':r.verdict==='MISMATCH'?'!':'◷'} </span>{r.verdict === 'MISMATCH' ? 'Flagged for investigation' : r.verdict}
       </h3>
       <p>Batch <code>{r.batchId??'Pending'}</code></p>
       <ol className="path"><li>Event hash <code>{r.eventHash}</code></li>
@@ -155,7 +156,7 @@ export function Audit({ admin }: { admin: boolean }) {
         {anchors.data?.length === 0 && <p>No batches yet.</p>}
         {anchors.data?.map((a) => (
           <article key={a.batchId}>
-            <strong>{a.status}</strong>
+            <StatusPill status={a.status}/>
             <p>
               <code>{a.batchId}</code>
             </p>

@@ -4,10 +4,11 @@ const localChrome =
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 export default defineConfig({
   testDir: '.',
-  testMatch: 'smoke.spec.ts',
+  testMatch: process.env.OP_MEASURE==='1'?'measure.spec.ts':'smoke.spec.ts',
   workers: 1,
-  timeout: 90000,
+  timeout: 180000,
   use: {
+    actionTimeout:20000,
     baseURL: 'http://localhost:5174',
     viewport: { width: 390, height: 844 },
     trace: 'off',

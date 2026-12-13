@@ -1,3 +1,4 @@
+import {StatusPill,EmptyState,Stepper,Card as Ticket} from '../../components/ui';
 import {useEffect} from 'react';import {Profiles,Aftercare} from './Extras';import {tr} from '../../i18n';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -42,7 +43,7 @@ export function Patient() {
               setDept('');
             }}
           >
-            <option value="">Select a hospital</option>
+            <option value="">{tr('Select a hospital')}</option>
             {hospitals.data?.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.name}
@@ -57,14 +58,14 @@ export function Patient() {
               {tr('Department')}
 
               <select value={dept} onChange={(e) => setDept(e.target.value)}>
-                <option value="">Select a department</option>
+                <option value="">{tr('Select a department')}</option>
                 {departments.data?.map((d) => (
                   <option
                     disabled={!d.tokenIssuanceOpen}
                     key={d.id}
                     value={d.id}
                   >
-                    {d.name} · {d.tokenIssuanceOpen ? 'Open' : 'Closed'}
+                    {d.name} · {tr(d.tokenIssuanceOpen ? 'Open' : 'Closed')}
                   </option>
                 ))}
               </select>
@@ -73,8 +74,7 @@ export function Patient() {
           </>
         )}
         <p>
-          This token is subject to hospital rules and does not guarantee a
-          consultation at an exact time.
+          {tr('This token is subject to hospital rules and does not guarantee a consultation at an exact time.')}
         </p>
         <button
           disabled={!departments.data?.some(d=>d.id===dept&&d.tokenIssuanceOpen) || write.isPending}
@@ -102,11 +102,11 @@ export function Patient() {
         <h2>{tr('Your tokens')}</h2>
         <Segments label="Filter token history" items={historyViews} value={view} onChange={setView}/>
         <Info pending={history.isPending} error={history.error} />
-        {visits?.length === 0 && <p className="empty-panel"><Icon name="ticket"/>{view==='All visits'?'No visits yet.':`No ${view.toLowerCase()} visits.`}</p>}
+        {visits?.length === 0 && <EmptyState kind="token">{view==='All visits'?tr('No visits yet.'):`No ${view.toLowerCase()} visits.`}</EmptyState>}
         <ul className="visit-list">
           {visits?.map((t) => (
             <li key={t.id}>
-              <Link to={`/tokens/${t.id}`}>{t.tokenNumber}<Icon name="arrow"/></Link><small>{t.serviceDate}</small><span className="badge" data-status={t.status}>{t.status}</span>
+              <Link to={`/tokens/${t.id}`}>{t.tokenNumber}<Icon name="arrow"/></Link><small>{t.serviceDate}</small><StatusPill status={t.status}/>
             </li>
           ))}
         </ul>
@@ -126,38 +126,30 @@ export function Card() {
 useEffect(()=>{if(!t)return;if(!activeStatus(t.status)){if(saved?.id===id)sessionStorage.removeItem('pass');setQr(undefined)}else if(qr)sessionStorage.setItem('pass',JSON.stringify({id,qr,number:t.tokenNumber,date:t.serviceDate,status:t.status,time:query.dataUpdatedAt}));},[t,qr,id,query.dataUpdatedAt,saved?.id]);
   return (
     <>
-      <Link to="/desk">Back to desk</Link>
+      <Link to="/desk">{tr('Back to desk')}</Link>
       <DeskTitle label="Visit pass" title="Digital token" detail="Your token, queue position and QR code in one place." icon="ticket"/>
       <Info pending={query.isPending} error={query.error} />
       {t && (
-        <section className="digital-pass"><p className="section-kicker">Outpatient token · {t.serviceDate}</p>
-          <p className="number">{t.tokenNumber}</p><h2>{t.department} ? {t.hospital}</h2><p>{t.dependent}</p>
+        <Ticket className="digital-pass" data-called={t.status==='CALLED'}><div className="foil"><div><p className="section-kicker">Outpatient token · {t.serviceDate}</p>
+          <p className="number">{t.tokenNumber}</p><h2>{t.department} · {t.hospital}</h2><p>{t.dependent}</p><StatusPill status={t.status}/></div>{qr&&<img src={qr} width="192" height="192" alt="Scannable reference for this token"/>}</div>
           <div aria-live="polite">
-            <p className="badge" data-status={t.status}>{t.status}</p>
-            {['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].includes(t.status)&&<ol className="visit-track" aria-label="Visit progress">{['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].map((s,i)=><li key={s} aria-current={s===t.status?'step':undefined} data-done={i<=['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].indexOf(t.status)}>{['Waiting','Called','Consultation','Complete'][i]}</li>)}</ol>}
-            <p>{tr('Now serving')}: {t.serving??'?'}</p><p>{tr('Ahead of you')}: {t.ahead}</p>
+            
+            {['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].includes(t.status)&&<Stepper steps={['Waiting','Called','Consultation','Complete'].map(tr)} index={['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].indexOf(t.status)}/>}
+            {activeStatus(t.status)&&<div className="road"><span>{tr('Now serving')}<b>{t.serving??'—'}</b></span><span key={t.ahead}>{tr('Ahead of you')}: {t.ahead}</span><span>You<b>{t.status==='CALLED'?'Called':'Here'}</b></span></div>}
             <p>
               {t.range
                 ? `Estimated wait: ${t.range.min}–${t.range.max} minutes (${t.confidence} confidence)`
-                : 'No wait estimate available.'}
+                : tr('No wait estimate available.')}
             </p>
           </div>
-          <p>{tr('Approximate ? actual time may vary.')}</p>
+          <p>{tr('Approximate — actual time may vary.')}</p>
           <p>
             Last updated: {new Date(query.dataUpdatedAt).toLocaleTimeString()}
           </p>
-          {qr && (
-            <img
-              src={qr}
-              width="192"
-              height="192"
-              alt="Scannable reference for this token"
-            />
-          )}
-          <p>{qrNote}</p><Aftercare t={t}/>
+          
+          <p>{tr(qrNote)}</p><Aftercare t={t}/>
           <p>
-            This token is subject to hospital rules and does not guarantee a
-            consultation at an exact time.
+            {tr('This token is subject to hospital rules and does not guarantee a consultation at an exact time.')}
           </p>
           {['WAITING', 'CALLED', 'IN_CONSULTATION'].includes(t.status) && (
             <button
@@ -169,7 +161,7 @@ useEffect(()=>{if(!t)return;if(!activeStatus(t.status)){if(saved?.id===id)sessio
                 )
               }
             >
-              Replace QR code
+              {tr('Replace QR code')}
             </button>
           )}
           {t.status === 'WAITING' && (
@@ -183,11 +175,11 @@ useEffect(()=>{if(!t)return;if(!activeStatus(t.status)){if(saved?.id===id)sessio
               }
             >
               <Field name="reason" label="Cancellation reason" />
-              <button disabled={write.isPending}>Cancel token</button>
+              <button disabled={write.isPending}>{tr('Cancel token')}</button>
             </form>
           )}
           <Info error={write.error} />
-        </section>
+        </Ticket>
       )}
     </>
   );

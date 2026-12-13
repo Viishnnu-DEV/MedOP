@@ -12,11 +12,16 @@ export function OrbitChain(){
     const sync=()=>{setPaused(preference.matches);scene.current?.pause(preference.matches);};
     const fallback=()=>{scene.current?.dispose();scene.current=undefined;if(live)setReady(false);};
     preference.addEventListener('change',sync);
-    void import('./chainScene.js').then(({mountChain})=>{
+    const observer=new IntersectionObserver(([entry])=>{
+      if(!entry?.isIntersecting)return;
+      observer.disconnect();
+      void import('./chainScene.js').then(({mountChain})=>{
       if(!live || !canvas.current)return;
       scene.current=mountChain(canvas.current,fallback);sync();setReady(true);
-    }).catch(fallback);
-    return ()=>{live=false;preference.removeEventListener('change',sync);fallback();};
+      }).catch(fallback);
+    });
+    if(canvas.current)observer.observe(canvas.current);
+    return ()=>{live=false;observer.disconnect();preference.removeEventListener('change',sync);fallback();};
   },[]);
   return <div className="orbit-showcase">
     <div className="orbit-stage">

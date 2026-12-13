@@ -1,3 +1,4 @@
+import {Rail} from './components/Workspace';
 import {Language,tr} from './i18n';
 import {Display,Receipt,CheckIn} from './pages/public/Shared';
 import {Inbox} from './pages/patient/Extras';
@@ -48,7 +49,7 @@ function Site() {
     ...(['ADMIN','AUDITOR'].includes(u?.role??'')?[{id:'audit',label:'Audit events',icon:'shield' as const},{id:'anchors',label:'Blockchain anchors',icon:'links' as const}]:[]),
   ];
   const desk = u ? (
-    <div className="workbench"><aside className="desk-rail"><p className="eyebrow">Workspace</p><strong>{u.role.toLowerCase().replace('_',' ')}</strong><nav aria-label="Workspace sections">{destinations.map(d=><a key={d.id} href={`#${d.id}`}><Icon name={d.icon}/>{d.label}</a>)}</nav></aside><div className="work-content">
+    <div className="workbench"><Rail links={destinations} role={u.role}/><div className="work-content">
       {u.role === 'PATIENT' ? (
         <Patient />
       ) : u.role === 'AUDITOR' ? (
@@ -149,7 +150,7 @@ function Site() {
           </Routes>
         )}
       </main>
-      <footer className="site-footer"><strong>MediChain OP</strong><span>Privacy-conscious outpatient care</span><a href="#root">Back to top ↑</a></footer>
+      {u?.role==='PATIENT'&&<nav className="bottom-nav" aria-label="Patient"><Link to="/desk#visit">{tr('Visit')}</Link><Link to="/desk#history">{tr('History')}</Link><Link to="/profile">{tr('Profile')}</Link></nav>}<footer className="site-footer"><strong>MediChain OP</strong><span>Privacy-conscious outpatient care</span><a href="#root">Back to top ↑</a></footer>
     </>
   );
 }

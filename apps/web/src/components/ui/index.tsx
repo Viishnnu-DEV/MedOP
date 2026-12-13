@@ -23,7 +23,7 @@ apply();media.addEventListener('change',apply);
 export function Theme(){
  const [dark,setDark]=useState(document.documentElement.dataset.theme==='dark');
  useEffect(()=>{const sync=()=>setDark(document.documentElement.dataset.theme==='dark');media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync)},[]);
- return <Button aria-label="Dark theme" aria-pressed={dark} onClick={()=>{localStorage.setItem('theme',dark?'light':'dark');apply();setDark(!dark)}}>{dark?'☀ Light':'☾ Dark'}</Button>
+ return <Button aria-label={dark?'Light theme':'Dark theme'}  onClick={()=>{localStorage.setItem('theme',dark?'light':'dark');apply();setDark(!dark)}}>{dark?'☀ Light':'☾ Dark'}</Button>
 }
 export function Gallery(){
  const [open,set]=useState(false),[tab,choose]=useState('Ticket');

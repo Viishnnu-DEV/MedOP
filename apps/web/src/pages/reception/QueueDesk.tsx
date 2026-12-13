@@ -1,3 +1,4 @@
+import {StatusPill,EmptyState,Table} from '../../components/ui';
 import { useState } from 'react';
 import {
   api,
@@ -138,20 +139,18 @@ export function QueueDesk({ user }: { user: User }) {
               </button>
             )}
             <Info pending={q.isPending} error={q.error} />
-            <p aria-live="polite">
+            <div aria-live="polite">
               {q.data?.length === 0
-                ? 'No tokens today.'
+                ? <EmptyState kind="queue">No tokens today.</EmptyState>
                 : `${q.data?.length ?? 0} tokens today`}
-            </p>
+            </div>
             <Segments label="Filter department queue" items={queueViews} value={view} onChange={setView}/>
             {rows?.length===0&&view!=='All'&&<p className="empty-panel">No matching tokens.</p>}
             <label>Find token<input type="search" value={search} onChange={e=>find(e.target.value)}/></label>
             {rows?.filter(t=>t.tokenNumber.includes(search.trim().toUpperCase())).map((t) => (
               <article className="queue-row" key={t.id}>
                 <h3>{t.tokenNumber}</h3>
-                <p className="badge" data-status={t.status} aria-live="polite">
-                  {t.status}
-                </p>
+                <StatusPill status={t.status}/>
                 {doctor && ['CALLED', 'IN_CONSULTATION'].includes(t.status) && (
                   <button data-key={t.status==='CALLED'?'s':'c'}
                     disabled={write.isPending}
@@ -212,11 +211,7 @@ export function QueueDesk({ user }: { user: User }) {
           <section>
             <h2>Daily report</h2>
             <Info error={report.error} pending={report.isPending} />
-            {Object.entries(report.data?.counts ?? {}).map(([k, v]) => (
-              <p key={k}>
-                {k}: {v}
-              </p>
-            ))}
+            <Table head={['Status','Total']}>{Object.entries(report.data?.counts??{}).map(([k,v])=><tr key={k}><td><StatusPill status={k}/></td><td>{v}</td></tr>)}</Table>
           </section>
         </>
       )}
