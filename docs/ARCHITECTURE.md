@@ -1,5 +1,13 @@
 # Architecture
 
+## V2 extensions
+
+`modules/queue/extensions.ts` adds role-scoped operations around the token row. The owner/dependent composite foreign key and PostgreSQL 16 partial unique index enforce active visit identity. Arrival, hold and note/assistance actions lock the token, preserve sequence and state, and append a canonical event. They use the same sorted-pair tree and verification path as status transitions. Public receipts project selected proof facts from that verifier.
+
+The notification feed is written alongside queue updates. `NotificationProvider` has a no-op demo adapter. A real provider needs durable post-commit dispatch, deduplication, consent and delivery monitoring. Authenticated sockets invalidate queries. Public displays use refresh-only server-sent events plus 10-second reads.
+
+Analytics group the last 30 UTC service dates by issuance hour. Wait is issuance to first call; error is the absolute difference from the initial estimate. No-show rates use current status. Feedback averages are weighted by response counts. Charts and the 3D scene are separate chunks. Theme follows the OS until explicitly selected. Localization keys fall back to English.
+
 The browser uses a same-origin `/api` proxy and secure cookie sessions. Public registration only produces patients. API handlers validate Zod input and enforce role, hospital scope, patient ownership or doctor assignment before returning data. Refresh credentials are rotated, represented in PostgreSQL by a digest and revoked on logout. Changing staff permissions affects existing sessions because each request reloads the current user.
 
 ## Operational path

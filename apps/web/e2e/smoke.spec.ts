@@ -1,43 +1,65 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import {quality} from './quality';
-test('public introduction, gallery and remembered preferences',async({page})=>{
- await page.goto('/');
- await page.getByTitle('Advance demo token').click();
- await quality(page,'landing');
- await page.goto('/design');
- await page.getByRole('button',{name:'Open modal'}).click();
- await page.keyboard.press('Escape');
- await expect(page.getByRole('dialog')).toHaveCount(0);
- await page.getByLabel('Language').selectOption('ta');
- await expect(page.locator('html')).toHaveAttribute('lang','ta');
+import { quality } from './quality';
+test('public introduction, gallery and remembered preferences', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Explore in 3D' }).click();
+  await page.getByTitle('Advance demo token').click();
+  await quality(page, 'landing');
+  await page.goto('/design');
+  await page.getByRole('button', { name: 'Open modal' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByLabel('Language').selectOption('ta');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
 });
-test('new patient can register, sign out and sign back in with a masked password',async({page})=>{
-  const email=`signup-${randomUUID()}@demo.test`,secret=randomUUID();
+test('new patient can register, sign out and sign back in with a masked password', async ({
+  page,
+}) => {
+  const email = `signup-${randomUUID()}@demo.test`,
+    secret = randomUUID();
   await page.goto('/register');
   await page.getByLabel('Display name').fill('Synthetic patient');
-  await page.getByLabel('Email',{exact:true}).fill(email.toUpperCase());
-  const password=page.getByLabel('Password (at least 10 characters)',{exact:true});
+  await page.getByLabel('Email', { exact: true }).fill(email.toUpperCase());
+  const password = page.getByLabel('Password (at least 10 characters)', {
+    exact: true,
+  });
   await password.fill('short');
-  await page.getByRole('button',{name:'Create account',exact:true}).click();
-  expect(await password.evaluate(input=>(input as HTMLInputElement).validity.tooShort)).toBe(true);
+  await page
+    .getByRole('button', { name: 'Create account', exact: true })
+    .click();
+  expect(
+    await password.evaluate(
+      (input) => (input as HTMLInputElement).validity.tooShort,
+    ),
+  ).toBe(true);
   await password.fill(secret);
-  await page.getByRole('button',{name:'Show password'}).click();
-  await expect(password).toHaveAttribute('type','text');
-  await page.getByRole('button',{name:'Hide password'}).click();
-  await expect(password).toHaveAttribute('type','password');
-  await page.getByRole('button',{name:'Create account',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Plan your visit'})).toBeVisible();
-  await page.getByRole('button',{name:'Sign out'}).click();
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await page
+    .getByRole('button', { name: 'Create account', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Plan your visit' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/login');
   await page.getByLabel('Email or phone').fill(email);
-  await page.getByLabel('Password',{exact:true}).fill(secret);
-  await page.getByRole('button',{name:'Show password'}).click();
-  await page.getByRole('button',{name:'Sign in',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Plan your visit'})).toBeVisible();
+  await page.getByLabel('Password', { exact: true }).fill(secret);
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Plan your visit' }),
+  ).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading',{name:'Plan your visit'})).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Plan your visit' }),
+  ).toBeVisible();
 });
 async function login(page: Page, alias: string) {
   await page.goto('/login');
@@ -55,8 +77,10 @@ test('patient to completed consultation to verified on-chain commitment', async 
     auditor = await browser.newPage();
   try {
     await login(patient, 'patient.a');
-    await expect(patient.getByRole('heading',{name:'Your tokens'})).toBeVisible();
-    await quality(patient,'desk');
+    await expect(
+      patient.getByRole('heading', { name: 'Your tokens' }),
+    ).toBeVisible();
+    await quality(patient, 'desk');
     await patient
       .getByRole('combobox', { name: 'Hospital', exact: true })
       .selectOption({ label: 'DemoCare Hospital' });
@@ -70,29 +94,43 @@ test('patient to completed consultation to verified on-chain commitment', async 
     await expect(
       patient.getByRole('img', { name: 'Scannable reference for this token' }),
     ).toBeVisible();
-    await quality(patient,'ticket');
-    await patient.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    await quality(patient, 'ticket');
+    await patient.evaluate(() =>
+      navigator.serviceWorker.ready.then(() => true),
+    );
     await patient.reload();
-    await expect(patient.getByAltText('Scannable reference for this token')).toBeVisible();
+    await expect(
+      patient.getByAltText('Scannable reference for this token'),
+    ).toBeVisible();
     await patient.context().setOffline(true);
-    const onlineTicket=patient.url();
+    const onlineTicket = patient.url();
     await patient.reload();
     await expect(patient.getByAltText('Saved token QR')).toBeVisible();
     await patient.context().setOffline(false);
     await patient.goto(onlineTicket);
-    await expect(patient.getByText('GM-014',{exact:true})).toBeVisible();
+    await expect(patient.getByText('GM-014', { exact: true })).toBeVisible();
     await login(doctor, 'doctor.gm');
     await doctor
       .getByRole('combobox', { name: 'Department', exact: true })
       .selectOption({ label: 'General Medicine' });
-    await expect(doctor.getByText('GM-014',{exact:true})).toBeVisible();
-    await quality(doctor,'doctor');
+    await expect(doctor.getByText('GM-014', { exact: true })).toBeVisible();
+    await quality(doctor, 'doctor');
     await doctor.keyboard.press('Control+k');
     await expect(doctor.getByRole('dialog')).toBeVisible();
     await doctor.keyboard.press('Escape');
-    await doctor
-      .getByRole('button', { name: 'Call next', exact: true })
-      .click();
+    await doctor.getByText('Pause calls', { exact: true }).click();
+    await expect(
+      doctor.getByRole('button', { name: 'Call next', exact: true }),
+    ).toBeDisabled();
+    await doctor.getByLabel('Announcement').selectOption('Delay: 10 minutes');
+    await expect(patient.getByText('Delay: 10 minutes')).toBeVisible({
+      timeout: 15000,
+    });
+    await doctor.getByText('Resume calls', { exact: true }).click();
+    await expect(
+      doctor.getByRole('button', { name: 'Call next', exact: true }),
+    ).toBeEnabled();
+    await doctor.keyboard.press('n');
     await doctor
       .getByRole('button', { name: 'Start consultation', exact: true })
       .click();
@@ -103,12 +141,16 @@ test('patient to completed consultation to verified on-chain commitment', async 
       timeout: 15000,
     });
     await patient.getByLabel('Queue rating').selectOption('5');
-    await patient.getByRole('button',{name:'Save feedback'}).click();
+    await patient.getByRole('button', { name: 'Save feedback' }).click();
     await expect(patient.getByText('Feedback received.')).toBeVisible();
-    await patient.getByRole('link',{name:'Visit receipt'}).click();
-    await expect(patient.getByRole('heading',{name:'TOKEN_ISSUED'})).toBeVisible();
+    await patient.getByRole('link', { name: 'Visit receipt' }).click();
+    await expect(
+      patient.getByRole('heading', { name: 'TOKEN_ISSUED' }),
+    ).toBeVisible();
+    await quality(patient, 'receipt');
     await login(admin, 'admin');
     await expect(admin.getByText('Hourly load · UTC')).toBeVisible();
+    await quality(admin, 'analytics');
     await admin.getByRole('button', { name: 'Run anchoring now' }).click();
     await expect(admin.getByText('CONFIRMED', { exact: true })).toBeVisible({
       timeout: 20000,
@@ -124,42 +166,61 @@ test('patient to completed consultation to verified on-chain commitment', async 
       auditor.getByRole('heading', { name: 'VERIFIED', exact: true }),
     ).toBeVisible();
     await auditor.locator('.verification').scrollIntoViewIfNeeded();
-    await quality(auditor,'audit');
+    await quality(auditor, 'audit');
     await auditor.getByRole('button', { name: 'Verify batch' }).click();
-    await expect(auditor.locator('.roots').first()).toContainText('On-chain root');
+    await expect(auditor.locator('.roots').first()).toContainText(
+      'On-chain root',
+    );
     await expect(
       auditor.getByRole('heading', { name: 'VERIFIED', exact: true }),
-    ).toHaveCount(28,{timeout:30000});
+    ).toHaveCount(28, { timeout: 30000 });
   } finally {
     await Promise.all([patient, doctor, admin, auditor].map((p) => p.close()));
   }
 });
-test('dependent check-in, hold decision, reception arrival and public display',async({browser})=>{
- const patient=await browser.newPage(),staff=await browser.newPage(),tv=await browser.newPage();
- try{
- await login(staff,'reception');
- const department=staff.getByRole('combobox',{name:'Department',exact:true});
- await department.selectOption({label:'Pediatrics'});
- const id=await department.inputValue();
- await staff.getByRole('button',{name:'Check-in poster'}).click();
- await expect(staff.getByAltText('Department check-in QR')).toBeVisible();
- await tv.goto('/display/'+id);
- await login(patient,'patient.b');
- await patient.getByText('Add dependent').click();
- await patient.getByLabel('Nickname only').fill('Sample');
- await patient.getByText('Save profile').click();
- await expect(patient.getByLabel('Visit for')).not.toHaveValue('');
- await patient.getByRole('combobox',{name:'Hospital',exact:true}).selectOption({label:'DemoCare Hospital'});
- await patient.getByRole('combobox',{name:'Department',exact:true}).selectOption(id);
- await patient.getByRole('button',{name:'Request token'}).click();
- await expect(tv.getByText('PED-001')).toBeVisible({timeout:15000});
- await patient.getByRole('button',{name:'Running late'}).click();
- await staff.getByRole('button',{name:'Approve 10 min'}).click({timeout:15000});
- await expect(patient.getByText(/APPROVED/)).toBeVisible({timeout:15000});
- await staff.getByRole('button',{name:'Mark arrived'}).click();
- await expect(staff.getByText(/✓ Arrived/)).toBeVisible();
- await patient.locator('.inbox summary').click();
- await expect(patient.getByText(/You are next/)).toBeVisible();
- await quality(tv,'display');
- }finally{await Promise.all([patient,staff,tv].map(p=>p.close()))}
+test('dependent check-in, hold decision, reception arrival and public display', async ({
+  browser,
+}) => {
+  const patient = await browser.newPage(),
+    staff = await browser.newPage(),
+    tv = await browser.newPage();
+  try {
+    await login(staff, 'reception');
+    const department = staff.getByRole('combobox', {
+      name: 'Department',
+      exact: true,
+    });
+    await department.selectOption({ label: 'Pediatrics' });
+    const id = await department.inputValue();
+    await staff.getByRole('button', { name: 'Check-in poster' }).click();
+    await expect(staff.getByAltText('Department check-in QR')).toBeVisible();
+    await staff.getByRole('button', { name: 'Check-in poster' }).click();
+    await tv.goto('/display/' + id);
+    await login(patient, 'patient.b');
+    await patient.getByText('Add dependent').click();
+    await patient.getByLabel('Nickname only').fill('Sample');
+    await patient.getByText('Save profile').click();
+    await expect(patient.getByLabel('Visit for')).not.toHaveValue('');
+    await patient
+      .getByRole('combobox', { name: 'Hospital', exact: true })
+      .selectOption({ label: 'DemoCare Hospital' });
+    await patient
+      .getByRole('combobox', { name: 'Department', exact: true })
+      .selectOption(id);
+    await patient.getByRole('button', { name: 'Request token' }).click();
+    await expect(tv.getByText('PED-001')).toBeVisible({ timeout: 15000 });
+    await patient.getByRole('button', { name: 'Running late' }).click();
+    await staff
+      .getByRole('button', { name: 'Approve 10 min' })
+      .click({ timeout: 15000 });
+    await expect(patient.getByText(/APPROVED/)).toBeVisible({ timeout: 15000 });
+    await staff.getByRole('button', { name: 'Mark arrived' }).click();
+    await expect(staff.getByText(/✓ Arrived/)).toBeVisible();
+    await quality(staff, 'reception');
+    await patient.locator('.inbox summary').click();
+    await expect(patient.getByText(/You are next/)).toBeVisible();
+    await quality(tv, 'display');
+  } finally {
+    await Promise.all([patient, staff, tv].map((p) => p.close()));
+  }
 });

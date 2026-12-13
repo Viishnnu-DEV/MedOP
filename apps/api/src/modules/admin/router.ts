@@ -8,10 +8,12 @@ import { validate, HttpError } from '../../middleware/http';
 import { idParam, missing } from '../hospitals/router';
 export const admin = Router();
 admin.use(authenticated);
-admin.get('/insights',roles('ADMIN'),validate(),async(_req,res)=>{
-  const rows=await db.$queryRaw`SELECT to_char(service_date,'YYYY-MM-DD') AS day,
+admin.get('/insights', roles('ADMIN'), validate(), async (_req, res) => {
+  const rows =
+    await db.$queryRaw`SELECT to_char(service_date,'YYYY-MM-DD') AS day,
   extract(hour from t.created_at AT TIME ZONE 'UTC')::int AS hour,count(*)::int AS load,
   avg(extract(epoch from (c.called-t.created_at))/60)::float8 AS wait,
+  avg(t.estimate) FILTER (WHERE c.called IS NOT NULL)::float8 AS predicted,
   avg(abs(t.estimate-extract(epoch from (c.called-t.created_at))/60))::float8 AS error,
   avg(t.rating)::float8 AS rating,count(t.rating)::int AS responses,
   count(*) FILTER (WHERE status='NO_SHOW')::int AS missed

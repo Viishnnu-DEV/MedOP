@@ -1,6 +1,26 @@
 # MediChain OP — project status and handover
 
-**Snapshot: 9 December 2026 · Local proof of concept · Synthetic data only**
+**V2 handover: 13 December 2026 · Local proof of concept · Synthetic data only**
+
+## Current delivery
+
+The original redesign and atomic registration fixes were preserved in `a748066`. Scope `78ba1f5`, API `996f9dd`, browser integration `1ee5623`, UI primitives `6759909`, FIFO hardening `ad286b3` and the redesigned screens `61fef8b` precede the final polish. The older sections below describe the December 9 MVP snapshot.
+
+Start with `npm run dev` (Node 20, Docker). See [v2 walkthrough](docs/DEMO.md), [data boundaries](docs/PRIVACY.md), [architecture](docs/ARCHITECTURE.md) and [screenshots](docs/screens/README.md). The isolated demo used real PostgreSQL, API, Vite and local Hardhat. No public deployment or reset of the user's working schema was needed.
+
+### Verified locally
+
+- Node 20 `npm run ci`: lint and strict typecheck passed. **26 tests**: 16 API/database, 4 Playwright workflows, 5 Hardhat and 1 shared. The browser workflows cover the landing demo and gallery, registration and sign-in, offline QR reload, pause/delay/resume, keyboard call, consultation, rating, receipt, analytics, single verification and 28-event batch verification, dependent issue, hold approval, arrival, feed and display. The seed contributes 24 historical events from six completed synthetic visits.
+- Chrome axe-core: zero reported WCAG 2 A/AA and 2.1 A/AA violations in **18 scans** (nine rendered screens, two themes at 1440px). Document width checks passed **90/90** across 320, 390, 768, 1280 and 1440px. These checks do not establish full accessibility or test every state.
+- Lighthouse 12 mobile, production Vite preview, local API, disposable Chrome profile, storage retained for authenticated QR: landing **97 performance / 100 accessibility**, authenticated ticket revisit **100 / 100**. Single lab runs, not field measurements. Initial 62/100 and 80/100 improved after mobile 3D opt-in, reserving loading space and splitting staff and socket bundles.
+
+### Limits and next review
+
+- Tamil and Hindi cover key patient controls and notices, with English fallback for untranslated text, staff workflows and server errors. The offline snapshot is same-tab and same-day. Feedback and operational notes use controlled phrases. Browser alerts require an open app and permission. The external notification adapter is a mock.
+- Manual device validation remains for installation, physical printing, speech, alert permissions and audio. Screenshots are captures, not pixel-diff baselines. The queue uses keyed updates and entry motion rather than interpolated movement between reordered rows.
+- Hardhat resets are destructive to chain history. No persistent chain or external messaging provider was deployed. Before real use: independent privacy, legal, security and contract review, retention and deletion policies, managed signer custody and rotation, TOTP recovery, audited RPC and delivery providers, persistent monitoring and backup/restore drills.
+
+## Archived MVP snapshot — 9 December 2026
 
 MediChain OP is a **Privacy-Conscious, Blockchain-Verified Outpatient Token and Queue Management System**. A patient can create an account, request a digital token, show its QR code and follow the queue. Hospital staff use the same system to issue tokens and manage consultations. An auditor can later check whether the recorded history matches a commitment on a blockchain.
 

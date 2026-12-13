@@ -32,7 +32,7 @@ app.use((req, _res, next) => {
   next();
 });
 app.use('/api/auth', authRouter);
-app.use('/api',extensions);
+app.use('/api', extensions);
 app.use('/api', directory);
 app.use('/api', tokens);
 app.use('/api', queue);
@@ -42,13 +42,11 @@ app.get('/api/health', validate(), async (_req, res) => {
     db.$queryRaw`SELECT 1`,
     chainClient().read('0x' + '0'.repeat(64)),
   ]);
-  res
-    .status(database.status === 'fulfilled' ? 200 : 503)
-    .json({
-      live: true,
-      database: database.status === 'fulfilled' ? 'up' : 'down',
-      chain: chain.status === 'fulfilled' ? 'up' : 'down',
-    });
+  res.status(database.status === 'fulfilled' ? 200 : 503).json({
+    live: true,
+    database: database.status === 'fulfilled' ? 'up' : 'down',
+    chain: chain.status === 'fulfilled' ? 'up' : 'down',
+  });
 });
 app.use('/api/admin', admin);
 app.use((_req, _res, next) =>

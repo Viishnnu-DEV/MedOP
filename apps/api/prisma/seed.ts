@@ -2,8 +2,8 @@ import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import type { Role } from '@medichain/shared';
 import argon2 from 'argon2';
-import {append} from '../src/modules/audit/append';
-import {randomBytes} from 'node:crypto';
+import { append } from '../src/modules/audit/append';
+import { randomBytes } from 'node:crypto';
 
 const db = new PrismaClient();
 async function seed() {
@@ -79,18 +79,59 @@ async function seed() {
           create: { userId: user.id, departmentId },
         });
     }
-    const d=await tx.department.findUniqueOrThrow({where:{hospitalId_code:{hospitalId,code:'CARD'}}});
-    for(let i=0;i<6;i++){
-      const email=`sample-${i}@demo.test`;
-      const user=await tx.user.upsert({where:{email},update:{},create:{email,displayName:`Sample ${i}`,passwordHash}});
-      if(await tx.opToken.count({where:{patientId:user.id}}))continue;
-      const date=new Date(+serviceDate-(1+i%3)*86400000);
-      const start=+date+(8+i)*3600000,seq=i+1;
-      const counter={departmentId:d.id,serviceDate:date};
-      await tx.departmentCounter.upsert({where:{departmentId_serviceDate:counter},create:{...counter,lastNumber:seq},update:{lastNumber:seq}});
-      const t=await tx.opToken.create({data:{...counter,hospitalId,patientId:user.id,tokenNumber:`CARD-00${seq}`,sequence:seq,createdAt:new Date(start),qrReferenceHash:randomBytes(32).toString('hex'),qrExpiresAt:date,status:'COMPLETED',estimate:10,receipt:crypto.randomUUID(),rating:3+i%3,comment:'Easy check-in'}});
-      for(const [type,oldStatus,status,min] of [['TOKEN_ISSUED',null,'WAITING',0],['TOKEN_CALLED','WAITING','CALLED',6+i],['CONSULTATION_STARTED','CALLED','IN_CONSULTATION',7+i],['CONSULTATION_COMPLETED','IN_CONSULTATION','COMPLETED',18+i]] as const)
-        await append(tx,{...t,status},d.publicRef,user.id,type,oldStatus,undefined,new Date(start+min*60000));
+    const d = await tx.department.findUniqueOrThrow({
+      where: { hospitalId_code: { hospitalId, code: 'CARD' } },
+    });
+    for (let i = 0; i < 6; i++) {
+      const email = `sample-${i}@demo.test`;
+      const user = await tx.user.upsert({
+        where: { email },
+        update: {},
+        create: { email, displayName: `Sample ${i}`, passwordHash },
+      });
+      if (await tx.opToken.count({ where: { patientId: user.id } })) continue;
+      const date = new Date(+serviceDate - (1 + (i % 3)) * 86400000);
+      const start = +date + (8 + i) * 3600000,
+        seq = i + 1;
+      const counter = { departmentId: d.id, serviceDate: date };
+      await tx.departmentCounter.upsert({
+        where: { departmentId_serviceDate: counter },
+        create: { ...counter, lastNumber: seq },
+        update: { lastNumber: seq },
+      });
+      const t = await tx.opToken.create({
+        data: {
+          ...counter,
+          hospitalId,
+          patientId: user.id,
+          tokenNumber: `CARD-00${seq}`,
+          sequence: seq,
+          createdAt: new Date(start),
+          qrReferenceHash: randomBytes(32).toString('hex'),
+          qrExpiresAt: date,
+          status: 'COMPLETED',
+          estimate: 10,
+          receipt: crypto.randomUUID(),
+          rating: 3 + (i % 3),
+          comment: 'Easy check-in',
+        },
+      });
+      for (const [type, oldStatus, status, min] of [
+        ['TOKEN_ISSUED', null, 'WAITING', 0],
+        ['TOKEN_CALLED', 'WAITING', 'CALLED', 6 + i],
+        ['CONSULTATION_STARTED', 'CALLED', 'IN_CONSULTATION', 7 + i],
+        ['CONSULTATION_COMPLETED', 'IN_CONSULTATION', 'COMPLETED', 18 + i],
+      ] as const)
+        await append(
+          tx,
+          { ...t, status },
+          d.publicRef,
+          user.id,
+          type,
+          oldStatus,
+          undefined,
+          new Date(start + min * 60000),
+        );
     }
   });
 }

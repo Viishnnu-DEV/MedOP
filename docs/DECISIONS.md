@@ -1,5 +1,8 @@
 # Decisions
 
+- Use a per-tab session snapshot rather than persistent browser storage for offline QR data. This prioritizes privacy on shared devices over recovery after closing a tab. The offline page is read-only; receipt and API responses never enter the offline cache.
+- Use native SVG, CSS, meters and system font stacks to limit downloads. Keep the heavier 3D scene, scanner and chart modules split. Screenshots use isolated fixture data with QR images blurred; Playwright checks layout widths and axe checks rendered styles. These are regression checks, not a conformance certification.
+
 - Use one shared TypeScript package for the role, token status and event type vocabularies. The server and browser workspaces both depend on it.
 - Bind the local development PostgreSQL port to loopback. Compose reads the database password from the environment.
 - Service dates and configured service hours use UTC throughout the prototype. The seed initializes today's GM counter only if absent so reseeding never reuses a number.

@@ -7,12 +7,37 @@ import { idParam, missing } from '../hospitals/router';
 import { verify } from '../verify/service';
 import { runAnchor } from '../../blockchain/anchorWorker';
 export const auditRouter = Router();
-auditRouter.get('/chain/health',authenticated,roles('ADMIN','AUDITOR'),validate(),async(_req,res)=>{
-  const token={hospitalId:res.locals.user.hospitalId};
-  const [last,pending]=await Promise.all([db.blockchainAnchor.findFirst({where:{status:'CONFIRMED',events:{some:{token}}},orderBy:{confirmedAt:'desc'}}),db.queueEvent.count({where:{token,anchoringStatus:{not:'ANCHORED'}}})]);
-  const explorer=z.string().url().startsWith('https://').safeParse(process.env.EXPLORER_URL);
-  res.json({network:process.env.CHAIN_NETWORK_NAME,chainId:Number(process.env.CHAIN_ID),address:process.env.AUDIT_CONTRACT_ADDRESS,last:last?.confirmedAt??null,pending,explorer:explorer.success?explorer.data:null});
-});
+auditRouter.get(
+  '/chain/health',
+  authenticated,
+  roles('ADMIN', 'AUDITOR'),
+  validate(),
+  async (_req, res) => {
+    const token = { hospitalId: res.locals.user.hospitalId };
+    const [last, pending] = await Promise.all([
+      db.blockchainAnchor.findFirst({
+        where: { status: 'CONFIRMED', events: { some: { token } } },
+        orderBy: { confirmedAt: 'desc' },
+      }),
+      db.queueEvent.count({
+        where: { token, anchoringStatus: { not: 'ANCHORED' } },
+      }),
+    ]);
+    const explorer = z
+      .string()
+      .url()
+      .startsWith('https://')
+      .safeParse(process.env.EXPLORER_URL);
+    res.json({
+      network: process.env.CHAIN_NETWORK_NAME,
+      chainId: Number(process.env.CHAIN_ID),
+      address: process.env.AUDIT_CONTRACT_ADDRESS,
+      last: last?.confirmedAt ?? null,
+      pending,
+      explorer: explorer.success ? explorer.data : null,
+    });
+  },
+);
 const select = {
   id: true,
   eventType: true,

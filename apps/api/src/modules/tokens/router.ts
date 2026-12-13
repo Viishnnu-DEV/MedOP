@@ -70,11 +70,39 @@ tokens.get(
   async (_req, res) => {
     const t = await db.opToken.findFirst({
       where: { ...scope(res.locals.user), id: res.locals.input.params.id },
-      include:{department:{include:{hospital:true}},dependent:{select:{alias:true}}},
+      include: {
+        department: { include: { hospital: true } },
+        dependent: { select: { alias: true } },
+      },
     });
     if (!t) throw missing();
-    const serving=await db.opToken.findFirst({where:{departmentId:t.departmentId,serviceDate:t.serviceDate,status:{in:['CALLED','IN_CONSULTATION']}},orderBy:{sequence:'desc'},select:{tokenNumber:true}});
-    res.json({ ...summary(t), ...(await position(t)),hospital:t.department.hospital.name,department:t.department.name,serving:serving?.tokenNumber,paused:t.department.paused,bulletin:t.department.bulletin,hold:t.hold,holdUntil:t.holdUntil,...(res.locals.user.role==='PATIENT'?{receipt:t.receipt,rated:!!t.rating,dependent:t.dependent?.alias}:{}) });
+    const serving = await db.opToken.findFirst({
+      where: {
+        departmentId: t.departmentId,
+        serviceDate: t.serviceDate,
+        status: { in: ['CALLED', 'IN_CONSULTATION'] },
+      },
+      orderBy: { sequence: 'desc' },
+      select: { tokenNumber: true },
+    });
+    res.json({
+      ...summary(t),
+      ...(await position(t)),
+      hospital: t.department.hospital.name,
+      department: t.department.name,
+      serving: serving?.tokenNumber,
+      paused: t.department.paused,
+      bulletin: t.department.bulletin,
+      hold: t.hold,
+      holdUntil: t.holdUntil,
+      ...(res.locals.user.role === 'PATIENT'
+        ? {
+            receipt: t.receipt,
+            rated: !!t.rating,
+            dependent: t.dependent?.alias,
+          }
+        : {}),
+    });
   },
 );
 tokens.post(

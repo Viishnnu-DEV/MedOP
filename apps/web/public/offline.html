@@ -1,12 +1,52 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · MediChain OP</title>
-<style>body{background:#091428;color:#efffff;text-align:center;font:1.1rem system-ui;padding:8vh 1em}h1,a{color:#72edcf}img{max-width:100%}</style>
-<main><svg width="84" height="64" fill="none" stroke="#72edcf" stroke-width="3"><path d="M18 48C1 45 5 22 22 23C24 0 63 0 63 26C82 26 81 48 65 48H18M10 4L71 60"/></svg>
-<h1>Offline</h1><p>No current pass saved in this tab.</p><img hidden alt="Saved token QR"><p>Reconnect to check status. A QR identifies a token, not a person.</p><a href="/desk">Retry</a></main>
-<script>
-const pass=JSON.parse(sessionStorage.getItem('pass')||'null');
-if(pass?.date===new Date().toISOString().slice(0,10)&&pass.qr?.startsWith('data:image/png;base64,')){
-document.querySelector('h1').textContent=pass.number;
-document.querySelector('p').textContent='Offline · '+pass.status+' as of '+new Date(pass.time).toLocaleTimeString();
-const img=document.querySelector('img');img.src=pass.qr;img.hidden=false;
-}
-</script></html>
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Offline · MediChain OP</title>
+  <style>
+    body {
+      background: #091428;
+      color: #efffff;
+      text-align: center;
+      font: 1.1rem system-ui;
+      padding: 8vh 1em;
+    }
+    h1,
+    a {
+      color: #72edcf;
+    }
+    img {
+      max-width: 100%;
+    }
+  </style>
+  <main>
+    <svg width="84" height="64" fill="none" stroke="#72edcf" stroke-width="3">
+      <path
+        d="M18 48C1 45 5 22 22 23C24 0 63 0 63 26C82 26 81 48 65 48H18M10 4L71 60"
+      />
+    </svg>
+    <h1>Offline</h1>
+    <p>No current pass saved in this tab.</p>
+    <img hidden alt="Saved token QR" />
+    <p>Reconnect to check status. A QR identifies a token, not a person.</p>
+    <a href="/desk">Retry</a>
+  </main>
+  <script>
+    const pass = JSON.parse(sessionStorage.getItem('pass') || 'null');
+    if (
+      pass?.date === new Date().toISOString().slice(0, 10) &&
+      pass.qr?.startsWith('data:image/png;base64,')
+    ) {
+      document.querySelector('h1').textContent = pass.number;
+      document.querySelector('p').textContent =
+        'Offline · ' +
+        pass.status +
+        ' as of ' +
+        new Date(pass.time).toLocaleTimeString();
+      const img = document.querySelector('img');
+      img.src = pass.qr;
+      img.hidden = false;
+    }
+  </script>
+</html>

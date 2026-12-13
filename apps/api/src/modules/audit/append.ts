@@ -9,7 +9,7 @@ export function append(
   eventType: EventType,
   oldStatus: Status | null,
   reason?: string,
-  createdAt=new Date(),
+  createdAt = new Date(),
 ) {
   const id = randomUUID();
   const hash = eventHash({

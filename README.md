@@ -19,6 +19,18 @@ Use [the demo walkthrough](docs/DEMO.md) for the accounts and `GM-014` scenario.
 
 ## Development commands
 
+The [v2 walkthrough](docs/DEMO.md) covers profiles, notifications, holds, reception flags, public displays, receipts, analytics and Merkle proofs. The browser supports an installable app, same-tab offline ticket and remembered theme and language. Use `/design` in development. Staff can open the section picker with Ctrl/Cmd+K. See [synthetic screenshots](docs/screens/).
+
+### Persistent testnet configuration
+
+The local launcher intentionally accepts only loopback Postgres and Hardhat. For a separately managed deployment, provision PostgreSQL 16, run Prisma migrations with `DATABASE_URL`, and give the API a least-privilege `APP_DATABASE_URL`. Check current testnet support before deploying `OPQueueAudit` separately. Supply `CHAIN_RPC_URL`, `CHAIN_ID`, `CHAIN_NETWORK_NAME`, `AUDIT_CONTRACT_ADDRESS`, `ANCHOR_CONFIRMATIONS` and `ANCHOR_SIGNER_PRIVATE_KEY` to the backend. The signer must be the contract owner. Set `EXPLORER_URL` to an HTTPS explorer origin supporting `/tx/<hash>`. Verify network, owner, address and confirmation depth before enabling the worker. Keep a stable network and registry per database; switching them does not migrate existing proofs.
+
+No public deployment is claimed. Testnet history and RPC availability depend on the provider. Before real use, review signer custody, multisig ownership, recovery, contract security, notification consent, access controls, database permissions and retention.
+
+### Checks
+
+Run `npm run ci` with Docker running. For local mobile Lighthouse results build the web workspace, then run `npm test -w @medichain/web` with `OP_MEASURE=1` in a separate shell. This replaces the smoke suite for that invocation with production preview measurements against a disposable schema. The test browser uses a fresh temporary profile. Do not run these suites concurrently.
+
 | Command | Purpose |
 |---|---|
 | `npm run db:up` | Start the Compose PostgreSQL service |

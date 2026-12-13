@@ -29,14 +29,23 @@ directory.get(
             code: true,
             tokenIssuanceOpen: true,
             serviceHours: true,
-            holidays:true,closedDays:true,
+            holidays: true,
+            closedDays: true,
           },
           orderBy: { name: 'asc' },
         },
       },
     });
     if (!hospital) throw missing();
-    const now=new Date();
-    res.json(hospital.departments.map(({holidays,closedDays,...d})=>({...d,tokenIssuanceOpen:d.tokenIssuanceOpen&&!holidays.includes(now.toISOString().slice(0,10))&&!closedDays.includes(now.getUTCDay())})));
+    const now = new Date();
+    res.json(
+      hospital.departments.map(({ holidays, closedDays, ...d }) => ({
+        ...d,
+        tokenIssuanceOpen:
+          d.tokenIssuanceOpen &&
+          !holidays.includes(now.toISOString().slice(0, 10)) &&
+          !closedDays.includes(now.getUTCDay()),
+      })),
+    );
   },
 );

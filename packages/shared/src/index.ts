@@ -19,7 +19,11 @@ export const statuses = [
 export type TokenStatus = (typeof statuses)[number];
 
 export const eventTypes = [
-  'HOLD_REQUESTED','HOLD_APPROVED','HOLD_REJECTED','PATIENT_ARRIVED','OPERATIONS_UPDATED',
+  'HOLD_REQUESTED',
+  'HOLD_APPROVED',
+  'HOLD_REJECTED',
+  'PATIENT_ARRIVED',
+  'OPERATIONS_UPDATED',
   'TOKEN_ISSUED',
   'TOKEN_CALLED',
   'CONSULTATION_STARTED',
@@ -30,6 +34,23 @@ export const eventTypes = [
   'CORRECTION_RECORDED',
 ] as const;
 export type EventType = (typeof eventTypes)[number];
-export const announcements=['Delay: 10 minutes','Delay: 20 minutes','Delay: 30 minutes','Please check the display','Service resumed'] as const;
-export const notes=['At reception','Awaiting paperwork','Paperwork ready','Returned to desk'] as const;
-export const comments=['Clear instructions','Easy check-in','Long wait','More updates please','Helpful staff'] as const;
+export const announcements = [
+  'Delay: 10 minutes',
+  'Delay: 20 minutes',
+  'Delay: 30 minutes',
+  'Please check the display',
+  'Service resumed',
+] as const;
+export const notes = [
+  'At reception',
+  'Awaiting paperwork',
+  'Paperwork ready',
+  'Returned to desk',
+] as const;
+export const comments = [
+  'Clear instructions',
+  'Easy check-in',
+  'Long wait',
+  'More updates please',
+  'Helpful staff',
+] as const;

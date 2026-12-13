@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) => {
     'http://127.0.0.1:4000'
   ).replace('://localhost:', '://127.0.0.1:');
   return {
-    define:{__DESIGN__:mode==='development'},
+    define: { __DESIGN__: mode === 'development' },
     esbuild: { jsx: 'automatic' },
     server: {
       host: 'localhost',

@@ -1,5 +1,13 @@
 # Data boundaries and retention
 
+## Additional v2 surfaces
+
+- A dependent is an owner-scoped nickname. Use invented nicknames only. Notifications use fixed phrases and may appear on lock screens. No phone, push or email provider is connected. Public displays receive refresh hints over SSE and refetch only numbers, pause state and a controlled announcement. Optional speech reads the called number aloud.
+- Department posters cannot issue tokens by themselves. A completed-visit receipt is a bearer link: anyone with it can correlate the random token reference, event types, timestamps, event hashes, proof validity and verdict. Treat it as sensitive. Do not retain URLs or request bodies in proxy logs.
+- The service worker caches generic offline HTML only. A same-tab session storage snapshot includes the opaque QR image, token ID, number, date, last known status and timestamp. It is not a live authorization. Old screenshots and disconnected devices cannot be remotely erased. Reconnect and sign out before leaving a device. Avoid shared terminals for personal passes.
+- Feedback is a rating and optional controlled phrase. Staff notes, assistance flags and holds remain operational; audit events commit event types and transitions, never nicknames, text or contacts. Small aggregate groups can still be revealing. Include notification rows, aliases, ratings, reports and backups in retention and deletion procedures.
+- Authenticator keys are displayed at setup and encrypted in PostgreSQL. Protect the refresh secret, plan rotation and recovery, and revoke sessions after suspected compromise.
+
 | Destination | Data |
 |---|---|
 | Operational PostgreSQL | Patient contact, password hashes, roles, assignments, token state and restricted reason text |

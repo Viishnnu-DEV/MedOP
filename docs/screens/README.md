@@ -1,0 +1,15 @@
+# Ticket × Ledger captures
+
+Synthetic Playwright fixtures, 1440px wide. The QR is blurred. Analytics and verification are section captures. Run the web tests with `OP_CAPTURE=1` to refresh these; normal runs use ignored test results.
+
+| Screen | Dark | Light |
+|---|---|---|
+| Introduction | [Dark](landing-dark.png) | [Light](landing-light.png) |
+| Patient desk | [Dark](desk-dark.png) | [Light](desk-light.png) |
+| Digital pass | [Dark](ticket-dark.png) | [Light](ticket-light.png) |
+| Public receipt | [Dark](receipt-dark.png) | [Light](receipt-light.png) |
+| Reception | [Dark](reception-dark.png) | [Light](reception-light.png) |
+| Doctor | [Dark](doctor-dark.png) | [Light](doctor-light.png) |
+| Waiting room | [Dark](display-dark.png) | [Light](display-light.png) |
+| Analytics | [Dark](analytics-dark.png) | [Light](analytics-light.png) |
+| Merkle verification | [Dark](audit-dark.png) | [Light](audit-light.png) |

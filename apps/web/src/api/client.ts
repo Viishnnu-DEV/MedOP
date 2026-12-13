@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { io } from 'socket.io-client';
 import type { Role, TokenStatus } from '@medichain/shared';
 export type User = {
-  totpActive:boolean;
+  totpActive: boolean;
   id: string;
   role: Role;
   displayName: string;
@@ -16,7 +15,11 @@ export type Hospital = {
   isActive?: boolean;
 };
 export type Dept = {
-  paused:boolean;bulletin:string|null;closedDays:number[];holidays:string[];supportEnabled:boolean;
+  paused: boolean;
+  bulletin: string | null;
+  closedDays: number[];
+  holidays: string[];
+  supportEnabled: boolean;
   id: string;
   name: string;
   code: string;
@@ -24,7 +27,19 @@ export type Dept = {
   avgConsultMinutes?: number;
 };
 export type Token = {
-  arrived?:boolean;assistance?:boolean;note?:string;hold?:string;holdUntil?:string;receipt?:string;rated?:boolean;dependent?:string;hospital?:string;department?:string;serving?:string;paused?:boolean;bulletin?:string;
+  arrived?: boolean;
+  assistance?: boolean;
+  note?: string;
+  hold?: string;
+  holdUntil?: string;
+  receipt?: string;
+  rated?: boolean;
+  dependent?: string;
+  hospital?: string;
+  department?: string;
+  serving?: string;
+  paused?: boolean;
+  bulletin?: string;
   id: string;
   sequence: number;
   tokenNumber: string;
@@ -98,24 +113,34 @@ export function useLive(tokenId?: string, departmentId?: string) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!tokenId && !departmentId) return;
-    const s = io({ withCredentials: true });
-    s.on('connect', () =>
-      s.emit(
-        'join',
-        tokenId
-          ? { tokenId }
-          : {
-              departmentId,
-              serviceDate: new Date().toISOString().slice(0, 10),
-            },
-      ),
-    );
-    const update = () => {
-      void qc.invalidateQueries();
-    };
-    s.on('queue:update', update).on('token:update', update);
+    let disposed = false;
+    let socket: { disconnect(): void } | undefined;
+    void import('socket.io-client')
+      .then(({ io }) => {
+        if (disposed) return;
+        const s = (socket = io({ withCredentials: true }));
+        s.on('connect', () =>
+          s.emit(
+            'join',
+            tokenId
+              ? { tokenId }
+              : {
+                  departmentId,
+                  serviceDate: new Date().toISOString().slice(0, 10),
+                },
+          ),
+        );
+        const update = () => {
+          void qc.invalidateQueries();
+        };
+        s.on('queue:update', update).on('token:update', update);
+      })
+      .catch(() => {
+        /* Polling stays active when the transport cannot load. */
+      });
     return () => {
-      s.disconnect();
+      disposed = true;
+      socket?.disconnect();
     };
   }, [qc, tokenId, departmentId]);
 }
