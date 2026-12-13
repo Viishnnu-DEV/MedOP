@@ -32,7 +32,7 @@ type Anchor = {
 };
 function Verification({ r }: { r: Result }) {
   return (
-    <article>
+    <article className="proof-card">
       <h3 className={'verdict ' + r.verdict}>
         {r.verdict === 'MISMATCH' ? 'Flagged for investigation' : r.verdict}
       </h3>
@@ -98,11 +98,11 @@ export function Audit({ admin }: { admin: boolean }) {
         Verify queue history against a blockchain commitment without disclosing
         patient details.
       </p>
-      <section>
+      <section id="audit"><p className="section-kicker">Event ledger</p>
         <h2>Audit events</h2>
         <Info pending={events.isPending} error={events.error} />
         {events.data?.length === 0 && <p>No events on this page.</p>}
-        <ol>
+        <ol className="audit-feed">
           {events.data?.map((e) => (
             <li key={e.id}>
               <strong>{e.eventType}</strong> ·{' '}
@@ -129,7 +129,7 @@ export function Audit({ admin }: { admin: boolean }) {
           Next page
         </button>
       </section>
-      <section>
+      <section id="anchors"><p className="section-kicker">Chain commitments</p>
         <h2>Blockchain anchors</h2>
         {admin && (
           <button

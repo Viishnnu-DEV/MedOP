@@ -20,10 +20,13 @@ const options = {
   sameSite: 'lax',
   path: '/',
 } as const;
-async function session(res: Response, id: string, old?: string) {
-  const tokens = await auth.issue(id, old);
+function cookies(res:Response,tokens:{access:string;refresh:string}){
   res.cookie('access', tokens.access, { ...options, maxAge: 600000 });
   res.cookie('refresh', tokens.refresh, { ...options, maxAge: 604800000 });
+}
+async function session(res: Response, id: string, old?: string) {
+  const tokens = await auth.issue(id, old);
+  cookies(res,tokens);
   res.json({ user: await auth.current(tokens.access) });
 }
 export const authRouter = Router();
@@ -34,7 +37,7 @@ authRouter.post(
     z
       .object({
         displayName: z.string().trim().min(1).max(100),
-        email: z.string().email().max(254).toLowerCase().optional(),
+        email: z.string().trim().email().max(254).toLowerCase().optional(),
         phone: z
           .string()
           .regex(/^\+[1-9]\d{6,14}$/)
@@ -44,8 +47,11 @@ authRouter.post(
       .strict()
       .refine((v) => !!(v.email || v.phone)),
   ),
-  async (_req, res) =>
-    session(res.status(201), await auth.register(res.locals.input.body)),
+  async (_req, res) => {
+    const {user,tokens}=await auth.register(res.locals.input.body);
+    cookies(res,tokens);
+    res.status(201).json({user});
+  },
 );
 authRouter.post(
   '/login',

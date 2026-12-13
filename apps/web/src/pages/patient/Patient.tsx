@@ -9,6 +9,9 @@ import {
   type Token,
 } from '../../api/client';
 import { Field, Info, qrNote, values } from '../../components/common';
+import { DeskTitle, Icon, Segments } from '../../components/Visual';
+const historyViews=['All visits','Active','Past'] as const;
+const activeStatus=(s:string)=>['WAITING','CALLED','IN_CONSULTATION'].includes(s);
 export function Patient() {
   const [hospital, setHospital] = useState(''),
     [dept, setDept] = useState('');
@@ -20,11 +23,13 @@ export function Patient() {
     history = useRead<Token[]>('/me/tokens', true, true);
   const write = useWrite(),
     go = useNavigate();
+  const [view,setView]=useState<typeof historyViews[number]>('All visits');
+  const visits=history.data?.filter(t=>view==='All visits'||(view==='Active')===activeStatus(t.status));
   return (
     <>
-      <p className="eyebrow">Patient desk</p>
-      <h1>Plan your visit</h1>
-      <section>
+      <DeskTitle label="Patient desk" title="Plan your visit" detail="Choose where you’re going, then keep your token close." icon="ticket"/>
+      <div className="patient-grid">
+      <section id="visit"><p className="section-kicker">Check-in</p>
         <h2>Request a token</h2>
         <label>
           Hospital
@@ -89,19 +94,20 @@ export function Patient() {
         </button>
         <Info error={write.error} />
       </section>
-      <section>
+      <section id="history"><p className="section-kicker">Visit library</p>
         <h2>Your tokens</h2>
+        <Segments label="Filter token history" items={historyViews} value={view} onChange={setView}/>
         <Info pending={history.isPending} error={history.error} />
-        {history.data?.length === 0 && <p>No visits yet.</p>}
-        <ul>
-          {history.data?.map((t) => (
+        {visits?.length === 0 && <p className="empty-panel"><Icon name="ticket"/>{view==='All visits'?'No visits yet.':`No ${view.toLowerCase()} visits.`}</p>}
+        <ul className="visit-list">
+          {visits?.map((t) => (
             <li key={t.id}>
-              <Link to={`/tokens/${t.id}`}>{t.tokenNumber}</Link> ·{' '}
-              {t.serviceDate} · {t.status}
+              <Link to={`/tokens/${t.id}`}>{t.tokenNumber}<Icon name="arrow"/></Link><small>{t.serviceDate}</small><span className="badge" data-status={t.status}>{t.status}</span>
             </li>
           ))}
         </ul>
       </section>
+      </div>
     </>
   );
 }
@@ -116,13 +122,14 @@ export function Card() {
   return (
     <>
       <Link to="/desk">Back to desk</Link>
-      <h1>Digital token</h1>
+      <DeskTitle label="Visit pass" title="Digital token" detail="Your token, queue position and QR code in one place." icon="ticket"/>
       <Info pending={query.isPending} error={query.error} />
       {t && (
-        <section>
+        <section className="digital-pass"><p className="section-kicker">Outpatient token · {t.serviceDate}</p>
           <p className="number">{t.tokenNumber}</p>
           <div aria-live="polite">
-            <p className="badge">{t.status}</p>
+            <p className="badge" data-status={t.status}>{t.status}</p>
+            {['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].includes(t.status)&&<ol className="visit-track" aria-label="Visit progress">{['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].map((s,i)=><li key={s} aria-current={s===t.status?'step':undefined} data-done={i<=['WAITING','CALLED','IN_CONSULTATION','COMPLETED'].indexOf(t.status)}>{['Waiting','Called','Consultation','Complete'][i]}</li>)}</ol>}
             <p>Ahead of you: {t.ahead}</p>
             <p>
               {t.range

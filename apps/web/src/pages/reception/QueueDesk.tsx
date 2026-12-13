@@ -10,6 +10,8 @@ import {
 } from '../../api/client';
 import { Field, Info, values } from '../../components/common';
 import { Verify } from './Verify';
+import { DeskTitle, Metric, Segments } from '../../components/Visual';
+const queueViews=['All','Waiting','In progress','Closed'] as const;
 export function QueueDesk({ user }: { user: User }) {
   const departments = useRead<Dept[]>('/me/departments'),
     [dept, setDept] = useState(''),
@@ -24,14 +26,15 @@ export function QueueDesk({ user }: { user: User }) {
     ),
     write = useWrite();
   const doctor = ['DOCTOR', 'QUEUE_MANAGER'].includes(user.role);
+  const [view,setView]=useState<typeof queueViews[number]>('All');
+  const rows=q.data?.filter(t=>view==='All'||(view==='Waiting'?t.status==='WAITING':view==='In progress'?['CALLED','IN_CONSULTATION'].includes(t.status):['CANCELLED','NO_SHOW','COMPLETED'].includes(t.status)));
   useLive(undefined, dept);
   return (
     <>
-      <p className="eyebrow">Staff workspace</p>
-      <h1>Department queue</h1>
+      <div id="operations"><DeskTitle label="Care operations" title="Department queue" detail="Choose a department to see today’s tokens and consultation activity." icon="queue"/></div>
       <label>
         Department
-        <select value={dept} onChange={(e) => setDept(e.target.value)}>
+        <select value={dept} onChange={(e) => {setDept(e.target.value);setView('All');}}>
           <option value="">Select department</option>
           {departments.data?.map((d) => (
             <option value={d.id} key={d.id}>
@@ -119,6 +122,7 @@ export function QueueDesk({ user }: { user: User }) {
           )}
           <section>
             <h2>Today’s queue</h2>
+            {report.data&&<div className="metric-grid"><Metric label="Issued today" value={report.data.total}/><Metric label="Waiting" value={report.data.counts.WAITING??0}/><Metric label="Completed" value={report.data.counts.COMPLETED??0}/></div>}
             {doctor && (
               <button
                 disabled={write.isPending}
@@ -135,10 +139,12 @@ export function QueueDesk({ user }: { user: User }) {
                 ? 'No tokens today.'
                 : `${q.data?.length ?? 0} tokens today`}
             </p>
-            {q.data?.map((t) => (
-              <article key={t.id}>
+            <Segments label="Filter department queue" items={queueViews} value={view} onChange={setView}/>
+            {rows?.length===0&&view!=='All'&&<p className="empty-panel">No matching tokens.</p>}
+            {rows?.map((t) => (
+              <article className="queue-row" key={t.id}>
                 <h3>{t.tokenNumber}</h3>
-                <p className="badge" aria-live="polite">
+                <p className="badge" data-status={t.status} aria-live="polite">
                   {t.status}
                 </p>
                 {doctor && ['CALLED', 'IN_CONSULTATION'].includes(t.status) && (

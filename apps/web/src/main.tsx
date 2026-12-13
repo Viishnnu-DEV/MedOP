@@ -3,6 +3,7 @@ import {
   BrowserRouter,
   Link,
   Navigate,
+  NavLink,
   Route,
   Routes,
   useNavigate,
@@ -13,13 +14,15 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from '@tanstack/react-query';
-import { Landing, Access } from './pages/public/Access';
+import { Access } from './pages/public/Access';
+import { Landing } from './pages/public/Landing';
 import { Patient, Card } from './pages/patient/Patient';
 import { Management } from './pages/admin/Management';
 import { Audit } from './pages/auditor/Audit';
 import { QueueDesk } from './pages/reception/QueueDesk';
 import { Verify } from './pages/reception/Verify';
 import { Info } from './components/common';
+import { DeskTitle, Icon, type IconName } from './components/Visual';
 import { api, useRead, type User } from './api/client';
 import './style.css';
 function ScanLink() {
@@ -31,12 +34,17 @@ function Site() {
     u = me.data?.user,
     go = useNavigate(),
     qc = useQueryClient();
+  const destinations: {id:string;label:string;icon:IconName}[] = u?.role==='PATIENT' ? [{id:'visit',label:'Plan a visit',icon:'ticket'},{id:'history',label:'Token history',icon:'queue'}] : [
+    ...(u?.role!=='AUDITOR'?[{id:'operations',label:'Department queue',icon:'queue' as const}]:[]),
+    ...(['ADMIN','QUEUE_MANAGER'].includes(u?.role??'')?[{id:'configuration',label:'Configuration',icon:'sliders' as const}]:[]),
+    ...(['ADMIN','AUDITOR'].includes(u?.role??'')?[{id:'audit',label:'Audit events',icon:'shield' as const},{id:'anchors',label:'Blockchain anchors',icon:'links' as const}]:[]),
+  ];
   const desk = u ? (
-    <>
+    <div className="workbench"><aside className="desk-rail"><p className="eyebrow">Workspace</p><strong>{u.role.toLowerCase().replace('_',' ')}</strong><nav aria-label="Workspace sections">{destinations.map(d=><a key={d.id} href={`#${d.id}`}><Icon name={d.icon}/>{d.label}</a>)}</nav></aside><div className="work-content">
       {u.role === 'PATIENT' ? (
         <Patient />
       ) : u.role === 'AUDITOR' ? (
-        <h1>Auditor desk</h1>
+        <DeskTitle label="Audit workspace" title="Auditor desk" detail="Trace each queue event from its recorded transition to its on-chain commitment." icon="shield"/>
       ) : (
         <QueueDesk user={u} />
       )}{' '}
@@ -44,21 +52,21 @@ function Site() {
       {['ADMIN', 'AUDITOR'].includes(u.role) && (
         <Audit admin={u.role === 'ADMIN'} />
       )}
-    </>
+    </div></div>
   ) : (
     <Navigate to="/login" />
   );
   return (
     <>
       <header>
-        <Link to="/">
-          <strong>MediChain OP</strong>
+        <Link className="brand" to="/">
+          <span className="brand-glyph"><Icon name="links"/></span><strong>MediChain</strong><span className="brand-op">OP</span>
         </Link>
         <nav>
           {u ? (
             <>
-              <Link to="/desk">My desk</Link>
-              <Link to="/profile">Profile &amp; help</Link>
+              <NavLink to="/desk"><Icon name="desk"/>My desk</NavLink>
+              <NavLink to="/profile"><Icon name="user"/>Profile &amp; help</NavLink>
               <button
                 onClick={async () => {
                   await api('/auth/logout', 'POST');
@@ -70,7 +78,7 @@ function Site() {
               </button>
             </>
           ) : (
-            <Link to="/login">Sign in</Link>
+            <Link className="nav-pill" to="/login">Sign in</Link>
           )}
         </nav>
       </header>
@@ -79,9 +87,9 @@ function Site() {
           <Info pending />
         ) : (
           <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/login" element={<Access />} />
-            <Route path="/register" element={<Access register />} />
+            <Route path="/" element={<Landing signedIn={!!u} />} />
+            <Route path="/login" element={<Access key="login" />} />
+            <Route path="/register" element={<Access key="register" register />} />
             <Route path="/desk" element={desk} />
             <Route
               path="/tokens/:id"
@@ -107,14 +115,14 @@ function Site() {
               element={
                 u ? (
                   <>
-                    <h1>Profile &amp; help</h1>
-                    <p>
+                    <DeskTitle label="Account" title="Profile & help" detail="Your account and outpatient support information." icon="user"/>
+                    <section><h2>Your profile</h2><p>
                       {u.displayName} · {u.role}
                     </p>
-                    <p>
+                    </section><section><h2>Visit support</h2><p>
                       For token corrections or help with a visit, contact the
                       hospital reception desk.
-                    </p>
+                    </p><Link to="/desk" className="button">Return to my desk</Link></section>
                   </>
                 ) : (
                   <Navigate to="/login" />
@@ -132,6 +140,7 @@ function Site() {
           </Routes>
         )}
       </main>
+      <footer className="site-footer"><strong>MediChain OP</strong><span>Privacy-conscious outpatient care</span><a href="#root">Back to top ↑</a></footer>
     </>
   );
 }

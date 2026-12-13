@@ -1,4 +1,5 @@
 import argon2 from 'argon2';
+import { Prisma } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { db } from '../../db';
@@ -20,7 +21,8 @@ export class AuthService {
       .update(identifier)
       .digest('hex');
     const blocked = await db.loginBackoff.findUnique({ where: { key } });
-    if (blocked && blocked.retryAt > new Date()) throw unauthorized();
+    const loginDenied=()=>new HttpError(401,'LOGIN_FAILED','Unable to sign in. Check your email or phone and password, or try again later.');
+    if (blocked && blocked.retryAt > new Date()) throw loginDenied();
     const user = await db.user.findFirst({
       where: { OR: [{ email: identifier }, { phone: identifier }] },
     });
@@ -32,7 +34,7 @@ export class AuthService {
       await db.$executeRaw`INSERT INTO login_backoff(login_key,failures,retry_at) VALUES(${key},1,now())
         ON CONFLICT(login_key) DO UPDATE SET failures=least(login_backoff.failures+1,12),
         retry_at=now() + CASE WHEN login_backoff.failures>=4 THEN interval '1 second' * power(2,least(login_backoff.failures-4,8)) ELSE interval '0 seconds' END`;
-      throw unauthorized();
+      throw loginDenied();
     }
     await db.loginBackoff.deleteMany({ where: { key } });
     return user.id;
@@ -44,32 +46,36 @@ export class AuthService {
     password: string;
   }) {
     const { password, ...contact } = data;
+    const passwordHash=await argon2.hash(password,{type:argon2.argon2id});
     try {
-      return (
-        await db.user.create({
-          data: {
-            ...contact,
-            passwordHash: await argon2.hash(password, {
-              type: argon2.argon2id,
-            }),
-          },
-          select: { id: true },
-        })
-      ).id;
-    } catch {
+      return await db.$transaction(async tx=>{
+        const user=await tx.user.create({data:{...contact,passwordHash},select:fields});
+        const tokens=this.credentials(user.id);
+        await tx.session.create({data:this.sessionRow(user.id,tokens.refresh)});
+        return {user,tokens};
+      });
+    } catch (error) {
+      if(!(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==='P2002'))throw error;
       throw new HttpError(
         400,
         'REGISTRATION_FAILED',
-        'Unable to register with those details.',
+        'Unable to create an account with those details. If you already registered, try signing in.',
       );
     }
   }
-  async issue(id: string, old?: string) {
+  private credentials(id: string) {
     const refresh = jwt.sign(
       { sub: id, jti: randomUUID() },
       env.JWT_REFRESH_SECRET,
       { expiresIn: '7d', audience: 'refresh' },
     );
+    return {refresh,access:jwt.sign({sub:id,sid:digest(refresh)},env.JWT_SECRET,{expiresIn:'10m',audience:'access'})};
+  }
+  private sessionRow(id:string,refresh:string){
+    return {digest:digest(refresh),userId:id,expiresAt:new Date(Date.now()+604800000)};
+  }
+  async issue(id: string, old?: string) {
+    const tokens=this.credentials(id);
     await db.$transaction(async (tx) => {
       if (
         old &&
@@ -80,21 +86,9 @@ export class AuthService {
         ).count !== 1
       )
         throw unauthorized();
-      await tx.session.create({
-        data: {
-          digest: digest(refresh),
-          userId: id,
-          expiresAt: new Date(Date.now() + 604800000),
-        },
-      });
+      await tx.session.create({data:this.sessionRow(id,tokens.refresh)});
     });
-    return {
-      refresh,
-      access: jwt.sign({ sub: id, sid: digest(refresh) }, env.JWT_SECRET, {
-        expiresIn: '10m',
-        audience: 'access',
-      }),
-    };
+    return tokens;
   }
   subject(token: unknown, refresh = false) {
     try {

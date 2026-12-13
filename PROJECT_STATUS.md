@@ -1,0 +1,239 @@
+# MediChain OP — project status and handover
+
+**Snapshot: 9 December 2026 · Local proof of concept · Synthetic data only**
+
+MediChain OP is a **Privacy-Conscious, Blockchain-Verified Outpatient Token and Queue Management System**. A patient can create an account, request a digital token, show its QR code and follow the queue. Hospital staff use the same system to issue tokens and manage consultations. An auditor can later check whether the recorded history matches a commitment on a blockchain.
+
+**Completion status:** All 12 original build phases have commits. The latest recorded local `npm run ci` passed lint, strict TypeScript checks and **21 automated tests**. The newer visual redesign and account-creation improvements are present in the working directory but are **not included in the last phase commit, `70a9292`**. A clone of that commit alone will not contain those updates.
+
+## 1. Open and run the project
+
+Project folder on this machine: `D:\web3 op`. With Docker Desktop running and Node **20.19+ within the 20.x line** installed:
+
+```powershell
+cd "D:\web3 op"
+npm.cmd ci         # First setup, or after dependencies change
+npm.cmd run dev
+```
+
+On this machine, where the default Node version may differ, the launcher was also run with `npm.cmd exec --package=node@20 --call="npm run dev"`.
+
+| Local address | What it is for |
+|---|---|
+| `http://localhost:5173` | Website and all role-based desks |
+| `http://localhost:5173/register` | Patient account creation |
+| `http://localhost:5173/login` | Patient and staff sign-in |
+| `http://localhost:4000/api/health` | API liveness, database and chain status |
+| `http://127.0.0.1:8545` | Local Hardhat JSON-RPC endpoint |
+| `127.0.0.1:5432` | Local PostgreSQL service |
+
+`npm run dev` prepares local environment settings, starts PostgreSQL, applies migrations, seeds demo records, configures the application database login, starts or connects to Hardhat, deploys the contract when needed, and launches the API and website. Keep the launcher running while using the site.
+
+## 2. What each user can do
+
+| Role | Main workflow |
+|---|---|
+| **Patient** | Register, sign in, choose an active hospital and department, request a token, display or replace its QR, track status and approximate wait, filter personal visit history, cancel an own waiting token with a reason. |
+| **Receptionist** | Look up an existing patient by exact contact details or register a synthetic walk-in, issue a token, scan or paste a QR reference, view the queue and daily report, record permitted corrections and exceptions. |
+| **Doctor** | Select an assigned department, call the next waiting token, start and complete a consultation, and record permitted no-shows or corrections. |
+| **Queue manager** | Oversee hospital queues, perform permitted transitions, and configure departments and queue rules. |
+| **Admin** | Manage hospital, department and staff records; configure assignments; view analytics and audit history; inspect batches and trigger anchoring for a demo. |
+| **Auditor** | Inspect a hospital-scoped, PII-minimized event list; verify an individual event or an entire batch; inspect the proof, root, network and transaction hash. |
+
+The **API** enforces access. Patients are restricted to their own tokens, doctors to assigned departments, and staff to the appropriate hospital. A patient looking up another patient's token receives `404`. Public registration creates patients only; staff accounts are admin-managed.
+
+## 3. One visit, from request to verification
+
+1. **Request:** The patient selects DemoCare Hospital → General Medicine. The server checks issuance settings, service date, service hours, daily cap and active-token constraints.
+2. **Issue:** Inside one PostgreSQL transaction, the server increments the department/date counter, creates the token and appends its hashed `TOKEN_ISSUED` event. A fresh demo starts at **`GM-014`**.
+3. **Identify the token:** The patient receives an opaque QR reference. Staff can verify it while it is current and valid. A QR code identifies a **token**, not a person.
+4. **Call and consult:** A doctor calls next, starts the consultation and completes it. Each successful transition creates a new event. Authorized clients receive a notification and refetch the queue or token.
+5. **Anchor:** A separate worker batches pending event hashes, computes a Merkle root and submits a blockchain transaction. The patient does not need to wait for it.
+6. **Verify:** An auditor recomputes the event hash, checks its proof, and compares the resulting root with the contract. A successful comparison is displayed as **VERIFIED**.
+
+### Queue rules
+
+| From | Allowed next status |
+|---|---|
+| `WAITING` | `CALLED`, `CANCELLED` |
+| `CALLED` | `IN_CONSULTATION`, `NO_SHOW`, `WAITING` (correction) |
+| `IN_CONSULTATION` | `COMPLETED` |
+| `NO_SHOW` | `WAITING` only when department policy permits |
+| `COMPLETED`, `CANCELLED` | None |
+
+The server locks the token before an explicit transition. Invalid transitions return `409`; unauthorized actions are denied. Cancellations, no-shows and reversions require a **3–500 character reason**. Correcting a queue entry adds history rather than editing a past event.
+
+- **Numbering:** A row-locked counter and database uniqueness constraints protect the department/date sequence. A partial unique index prevents overlapping active tokens for the same patient, department and date. The concurrency test obtained **`GM-014` through `GM-063` from 50 parallel HTTP requests**.
+- **Call next:** FIFO over waiting tokens, using `FOR UPDATE SKIP LOCKED`. A test confirmed that two simultaneous doctors received different tokens.
+- **Wait estimate:** For a waiting patient, the server counts active lower-sequence tokens, uses up to 20 recent completed consultations for that department/date, and falls back to the department default. It returns a rounded range and confidence indicator; no estimate is shown when nobody is ahead. It is not an appointment-time guarantee.
+- **Realtime:** Authenticated Socket.IO rooms carry identifiers and service dates, not patient details. REST supplies authorized data; ten-second polling also refreshes the UI.
+- **Dates:** Service dates and configured hours use UTC in this prototype.
+
+## 4. Where Web3 is actually used
+
+**PostgreSQL manages the queue. Web3 makes the recorded history tamper-evident.** A hospital token is a queue number, not a cryptocurrency or NFT. The rotating chain on the homepage is a Three.js illustration; it does not submit transactions.
+
+| Stage | Implementation |
+|---|---|
+| Canonical event | Fixed field order: version, event ID, event type, random token reference, random department reference, old/new status and UTC timestamp. UTF-8 bytes are hashed with `keccak256`. |
+| Merkle tree | Hashes are batched deterministically. Each sibling pair is sorted before hashing; an unpaired odd node is promoted unchanged. Each event retains a leaf index and proof. |
+| Contract write | The backend uses ethers v6 to call `OPQueueAudit.anchorBatch(batchId, root)`. Only the owner can submit; zero IDs, zero roots and duplicate batch IDs are rejected. |
+| On-chain record | Random batch ID, Merkle root, block timestamp and submitting address. Individual queue events, token numbers, patient identities and reasons are not published. |
+| Confirmation and recovery | The worker reserves leaves before RPC calls and marks events anchored only after confirmation. It retries failures with backoff and checks the existing commitment before resubmission. A lost-response test recovered a mined batch without a second broadcast. |
+| Verification | The API compares the recomputed event hash, proof-derived root and contract root. Verification applies to a record's integrity, not whether the underlying medical visit actually occurred. |
+
+| Verdict | Meaning |
+|---|---|
+| `VERIFIED` | Hash and proof checks passed and the confirmed on-chain root matches. |
+| `PENDING_ANCHOR` | A confirmed commitment is not yet available. |
+| `MISMATCH` | Displayed as **Flagged for investigation**; not proof of fraud. |
+| `CHAIN_UNAVAILABLE` | The chain could not be checked for a previously confirmed record. |
+
+The demonstrated network is **local Hardhat, chain ID 31337**. No public-mainnet or testnet deployment is claimed. The local node is in-memory: restarting it can discard chain history even though PostgreSQL still retains the events.
+
+## 5. Architecture and code map
+
+```text
+React browser ── REST / session cookies ──► Express API ── Prisma / SQL ──► PostgreSQL
+     ▲                                          │                              │
+     └──── Socket.IO refetch notification ───────┘                 pending hashed events
+                                                                               ▼
+Auditor UI ── verification API ──► recompute hash + proof            Anchoring worker
+                                            │                                  │
+                                            └──── read root ───► OPQueueAudit ◄─┘
+                                                                  ethers write
+```
+
+| Area | Technologies and location |
+|---|---|
+| Workspace | npm workspaces, strict TypeScript, ESLint, Prettier; shared role, event and status vocabulary in `packages/shared` |
+| Browser | React 18, Vite, Tailwind/CSS, React Router, TanStack Query, Socket.IO client; `apps/web/src` |
+| API | Node 20, Express, Zod, Prisma, PostgreSQL 16; entry points `apps/api/src/app.ts` and `index.ts` |
+| Identity | argon2id, JWT access/refresh cookies, server-side session records and backoff; `apps/api/src/modules/auth` |
+| Queue | Atomic issuance, transitions, FIFO policy, QR and wait estimates; `apps/api/src/modules/tokens`, `modules/queue` and `lib` |
+| Verification | `apps/api/src/lib/canonical.ts`, `lib/merkle.ts`, `blockchain/anchorWorker.ts`, `blockchain/chainClient.ts`, `modules/verify/service.ts` |
+| Contract | Solidity 0.8.20, Hardhat, ethers; `packages/contracts/contracts/OPQueueAudit.sol`, with deploy scripts and Chai tests |
+| Storage and setup | `apps/api/prisma/schema.prisma`, SQL migrations, synthetic seed, `docker-compose.yml`, `scripts/dev.mjs` |
+| QR and visuals | `qrcode` generates QR images, `html5-qrcode` scans them, Three.js renders the landing-page chain |
+| Checks | Vitest and Supertest for the API, Hardhat/Chai for the contract, Playwright for real browser workflows, GitHub Actions configuration in `.github/workflows/ci.yml` |
+
+### Database records
+
+`hospitals`, `departments`, `users` and `doctor_assignments` define the directory and scope. `sessions` and `login_backoff` support authentication. `department_counters` and `op_tokens` hold operational queue state. `queue_events` holds append-only history; `blockchain_anchors` tracks batches, transactions, confirmations and retries. `admin_audit_log` records privileged actions. A database trigger rejects updates to immutable event fields and event deletion; only anchoring bookkeeping is mutable. Administrative deletion deactivates directory/staff records to preserve history.
+
+### Main API routes
+
+All paths below are relative to `/api`.
+
+| Area | Routes |
+|---|---|
+| Authentication | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` |
+| Directory | `GET /hospitals`, `/hospitals/:id/departments`, `/me/departments`; receptionist `POST /patients/lookup` |
+| Tokens | `POST /tokens`; `GET /tokens/:id`, `/me/tokens`; `PATCH /tokens/:id/status` |
+| QR | `POST /tokens/verify`, `/tokens/:id/qr/regenerate` |
+| Department operations | `GET /departments/:id/queue`, `/departments/:id/report`; `POST /departments/:id/call-next` |
+| Administration | Management routes under `/admin/hospitals`, `/admin/departments`, `/admin/staff`; `GET /admin/analytics` |
+| Audit and chain | `GET /audit/events`, `/audit/:id`, `/audit/:id/verify`, `/anchors`; `POST /audit/verify-batch/:id`, `/anchors/run` |
+| Health | `GET /health` |
+
+## 6. Interface and account updates after the original build
+
+- **Landing page:** A ticket-inspired introduction, clear registration/sign-in actions, a direct desk link for signed-in users, an interactive visit guide and expandable FAQs.
+- **Interactive 3D chain:** Three interlocked reflective links with studio lighting, drag-to-orbit, keyboard rotation, play/pause, reduced-motion support and a static fallback. Landing interactions were checked at **320, 390 and 1440 pixels** without horizontal overflow.
+- **Distinct account screens:** Sign-in uses a blue glass padlock; registration uses a mint patient card. Both have compact mobile artwork.
+- **Patient workspace:** Workspace navigation, active/past visit filters, large digital token, QR card and visit-progress indicator.
+- **Staff and audit workspaces:** Queue filters, daily counts, section navigation, event history, batch cards and verification details. Analytics include token counts, no-show percentage and average completed consultation duration.
+- **Password usability:** Eye buttons reveal or hide the entered password without submitting the form. Registration enforces the same 10-character minimum as the API; password-manager autocomplete is configured separately for new and current passwords.
+- **Account reliability:** Registration normalizes the email address. The account and its initial session are created in one transaction. A fresh synthetic account was tested through registration, logout, sign-in and page reload. This verifies the new-account flow; the earlier problem with the particular reported account was not independently reproduced.
+
+## 7. Privacy, security and configuration
+
+| Destination | What belongs there |
+|---|---|
+| Restricted operational database | Account contact details, password hashes, assignments, token ownership, restricted reasons and queue state |
+| QR code | Site URL plus an opaque random reference; the database stores the SHA-256 digest and expiry. Rotation invalidates an old reference. |
+| Realtime notification | A token identifier, or a department identifier and service date; authorized clients refetch details |
+| Audit view | Event types, status transitions, timestamps, hashes, proofs and anchor metadata |
+| Application QR log | Fixed event name and success/failure, without the scanned reference or patient details |
+| Blockchain | Batch commitment and contract metadata only |
+
+Controls include Zod validation, parameterized SQL where row locking is needed, helmet, an allowed origin, a custom CSRF header for changing requests, rate limits, login backoff and a restricted application database login. Access cookies last 10 minutes; refresh credentials last seven days, rotate on use and are stored server-side as digests. Cookies are HTTP-only, `SameSite=Lax` and secure in production.
+
+Use `.env.example` for the configuration inventory. Database bootstrap and runtime URLs are separate. JWT secrets and signer credentials belong in ignored local environment files or backend secret storage. Chain settings include RPC URL, chain ID, network name, contract address, batch size, interval and confirmations. Local Hardhat uses its loopback development signer; browsers never need a private key.
+
+## 8. What was tested
+
+The latest **recorded local** check after the account changes was `npm run ci` under Node 20:
+
+| Suite | Passed | What the result demonstrates |
+|---|---:|---|
+| API / database (Vitest, Supertest) | 13 | Real PostgreSQL constraints and immutable event history; session rotation/revocation, CSRF and login rate limiting; role restrictions; 50 concurrent issuances; ownership and QR expiry/revocation; canonical hash fixture; queue transitions and simultaneous call-next; Merkle proofs, retry recovery and mismatch detection |
+| Browser (Playwright) | 2 | New patient registration → sign-out → sign-in → reload, including password masking and minimum length; patient token → doctor completion → admin anchoring → auditor event and batch verification on local Hardhat |
+| Smart contract (Hardhat/Chai) | 5 | Owner writes a commitment and emits the expected event; duplicate IDs, unauthorized callers and zero inputs revert; an unknown batch returns zeros |
+| Shared package (Vitest) | 1 | Consumers can load the published workspace vocabulary |
+| **Total** | **21** | Lint and typecheck also passed in the same run |
+
+Separately, the web production bundle was built, and an isolated clean checkout was used to check dependency installation, demo reset, startup, frontend reachability, database/chain health and the initial GM counter. API/browser tests use disposable schemas. The chain-failure recovery test uses a controlled chain client; the browser verification flow exercises a real local contract. These results are not an independent security audit, a remote CI status report or a measured code-coverage percentage.
+
+## 9. Reproduce the demonstration
+
+All accounts below are **synthetic local demo fixtures** with the development password `Demo@12345`.
+
+| Role | Account |
+|---|---|
+| Patients | `patient.a@demo.test`, `patient.b@demo.test` |
+| Reception | `reception@demo.test` |
+| General Medicine doctor | `doctor.gm@demo.test` |
+| Queue manager | `manager@demo.test` |
+| Admin | `admin@demo.test` |
+| Auditor | `auditor@demo.test` |
+
+1. Start the app and sign in as Patient A. Select **DemoCare Hospital → General Medicine → Request token**. Show the QR and tracker. Other seeded departments are Cardiology (`CARD`), Pediatrics (`PED`) and Orthopedics (`ORTH`).
+2. In another session, open reception's General Medicine queue and verify the QR.
+3. As the assigned doctor, **Call next → Start consultation → Complete consultation**. Observe the patient status change.
+4. As admin, inspect the events and select **Run anchoring now**. Check the confirmed batch and transaction hash.
+5. As auditor, **Verify event** on the consultation completion, then **Verify batch**. Inspect the hash, Merkle siblings, root and verdict.
+
+**Reset vs. reseed:** `npm run db:seed` is idempotent and does not rewind an existing counter. For a fresh `GM-014` demonstration, stop the app, run `npm run demo:reset`, then `npm run dev`. **Reset clears the local demo database, including manually created accounts.** Do not reset to troubleshoot a sign-in you want to preserve.
+
+### Useful commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Launch the local demo |
+| `npm run db:up` | Start Compose PostgreSQL |
+| `npm run db:migrate` / `npm run db:seed` | Develop migrations / seed synthetic records |
+| `npm run chain:node` / `npm run chain:deploy` | Start standalone local RPC / deploy the contract |
+| `npm run build -w @medichain/web` | Build the frontend bundle |
+| `npm run ci` | Run lint, typecheck and all workspace tests |
+| `npm test` | Run workspace tests, including the browser workflows |
+| `npx playwright install chromium` | Install Chromium if a supported browser is not available |
+
+**Common issues:** If the site is unreachable, start Docker Desktop and the launcher, then check `/api/health`. If the chain is down, the queue can continue, but verification and confirmation may be unavailable. If sign-in fails, use the registered email or phone, not the display name; check the password with the eye button and allow time after repeated failed attempts. On a fresh clone, missing recent artwork or password controls can also mean the working-tree updates have not yet been committed and transferred.
+
+## 10. Delivery milestones
+
+| Phase | Delivered | Commit |
+|---:|---|---|
+| 1 | Workspaces, shared vocabulary, tooling, Compose and CI | `462a558` |
+| 2 | Prisma schema, migrations, constraints, immutable events and seed | `553c055` |
+| 3 | Registration, login, sessions and backend role guards | `44c01c0` |
+| 4 | Hospital directory and scoped audited administration | `b5083ac` |
+| 5 | Atomic issuance, opaque revocable QR and concurrency tests | `b24d670` |
+| 6 | State machine, queue APIs, atomic call-next and realtime | `c0132a7` |
+| 7 | Patient and staff interfaces connected to the API | `cc75314` |
+| 8 | Solidity registry, contract tests and local deployment | `0061f91` |
+| 9 | Merkle batching, resilient anchoring and verification | `1ef74a2` |
+| 10 | Auditor UI, anchor status and admin analytics | `b12a32e` |
+| 11 | Runtime hardening, documentation and local startup | `3105b21` |
+| 12 | End-to-end verification, isolated reset and clean startup | `70a9292` |
+
+## 11. Boundaries and handover notes
+
+- This is a **local synthetic-data prototype**, not a live hospital deployment, EHR, triage tool, or medical advice system.
+- Tokens cannot be bought, sold or transferred. There are no payments, NFTs, diagnosis suggestions, medical prioritization or patient wallets.
+- Queue estimates are approximate. Blockchain adds auditability, not speed, identity proof, or a guarantee that the recorded real-world action took place.
+- A real deployment needs decisions on retention/deletion, backups, staff provisioning, monitoring, persistent chain infrastructure and signer custody. Independent security, privacy, legal and smart-contract reviews remain necessary. No legal-compliance certification is claimed.
+- For handover, review and commit the working-tree UI, authentication and test updates before distributing a clean clone. Do not include generated environment files, real account details or signing keys.
+
+**Supporting documents:** [Authoritative specification](CLAUDE.md) · [Setup](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Privacy](docs/PRIVACY.md) · [Demo walkthrough](docs/DEMO.md) · [Design decisions](docs/DECISIONS.md).

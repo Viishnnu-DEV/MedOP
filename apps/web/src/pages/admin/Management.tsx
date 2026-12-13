@@ -18,7 +18,7 @@ export function Management({ user }: { user: User }) {
     q = useRead<Row[]>(path),
     write = useWrite();
   return (
-    <section>
+    <section id="configuration"><p className="section-kicker">Administration</p>
       <h2>Configuration</h2>
       <label>
         Manage

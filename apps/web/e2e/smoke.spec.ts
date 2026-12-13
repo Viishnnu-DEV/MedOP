@@ -1,4 +1,32 @@
 import { test, expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+test('new patient can register, sign out and sign back in with a masked password',async({page})=>{
+  const email=`signup-${randomUUID()}@demo.test`,secret=randomUUID();
+  await page.goto('/register');
+  await page.getByLabel('Display name').fill('Synthetic patient');
+  await page.getByLabel('Email',{exact:true}).fill(email.toUpperCase());
+  const password=page.getByLabel('Password (at least 10 characters)',{exact:true});
+  await password.fill('short');
+  await page.getByRole('button',{name:'Create account',exact:true}).click();
+  expect(await password.evaluate(input=>(input as HTMLInputElement).validity.tooShort)).toBe(true);
+  await password.fill(secret);
+  await page.getByRole('button',{name:'Show password'}).click();
+  await expect(password).toHaveAttribute('type','text');
+  await page.getByRole('button',{name:'Hide password'}).click();
+  await expect(password).toHaveAttribute('type','password');
+  await page.getByRole('button',{name:'Create account',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Plan your visit'})).toBeVisible();
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/login');
+  await page.getByLabel('Email or phone').fill(email);
+  await page.getByLabel('Password',{exact:true}).fill(secret);
+  await page.getByRole('button',{name:'Show password'}).click();
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Plan your visit'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Plan your visit'})).toBeVisible();
+});
 async function login(page: Page, alias: string) {
   await page.goto('/login');
   await page.getByLabel('Email or phone').fill(`${alias}@demo.test`);
