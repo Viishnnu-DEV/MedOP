@@ -12,6 +12,8 @@ import { conflict, scope, summary, today, type Actor } from '../tokens/service';
 import { departmentFor } from './access';
 import { queuePolicy } from './queuePolicy';
 import { publish } from '../../realtime/events';
+import {randomUUID} from 'node:crypto';
+import {notify,notifyNext,messages} from './notices';
 export const queue = Router();
 queue.get(
   '/me/departments',
@@ -29,7 +31,7 @@ queue.get(
             ? { assignments: { some: { userId: user.id } } }
             : {}),
         },
-        select: { id: true, name: true, code: true, tokenIssuanceOpen: true },
+        select: { id: true, name: true, code: true, tokenIssuanceOpen: true,paused:true,bulletin:true,holidays:true,closedDays:true,supportEnabled:true },
       }),
     );
   },
@@ -47,6 +49,11 @@ async function apply(
     include: { department: true },
   });
   if (!t) throw missing();
+  if(target==='CALLED'){
+    const [dept]=await tx.$queryRaw<{paused:boolean}[]>`SELECT paused FROM departments WHERE id=${t.departmentId}::uuid FOR SHARE`;
+    if(dept?.paused)throw conflict();
+  }
+  if(t.holdUntil&&t.holdUntil>new Date()&&['CALLED','NO_SHOW'].includes(target))throw conflict();
   const event = transition(
     t.status,
     target,
@@ -56,7 +63,7 @@ async function apply(
   );
   const updated = await tx.opToken.update({
     where: { id },
-    data: { status: target },
+    data: { status: target,receipt:target==='COMPLETED'?randomUUID():undefined },
   });
   await append(
     tx,
@@ -67,6 +74,8 @@ async function apply(
     t.status,
     reason,
   );
+  if(target==='CALLED'||target==='CANCELLED')await notify(tx,id,target==='CALLED'?messages[1]:messages[3]);
+  await notifyNext(tx,updated);
   return summary(updated);
 }
 queue.patch(
@@ -134,7 +143,7 @@ for (const report of [false, true]) {
             statuses.map((s) => [s, rows.filter((t) => t.status === s).length]),
           ),
         });
-      else res.json(rows.map(summary));
+      else res.json(rows.map(t=>({...summary(t),arrived:t.arrived,assistance:d.supportEnabled&&t.assistance,note:t.note,hold:t.hold,holdUntil:t.holdUntil})));
     },
   );
 }

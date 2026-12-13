@@ -8,6 +8,18 @@ import { validate, HttpError } from '../../middleware/http';
 import { idParam, missing } from '../hospitals/router';
 export const admin = Router();
 admin.use(authenticated);
+admin.get('/insights',roles('ADMIN'),validate(),async(_req,res)=>{
+  const rows=await db.$queryRaw`SELECT to_char(service_date,'YYYY-MM-DD') AS day,
+  extract(hour from t.created_at AT TIME ZONE 'UTC')::int AS hour,count(*)::int AS load,
+  avg(extract(epoch from (c.called-t.created_at))/60)::float8 AS wait,
+  avg(abs(t.estimate-extract(epoch from (c.called-t.created_at))/60))::float8 AS error,
+  avg(t.rating)::float8 AS rating,count(t.rating)::int AS responses,
+  count(*) FILTER (WHERE status='NO_SHOW')::int AS missed
+  FROM op_tokens t LEFT JOIN LATERAL (SELECT min(created_at) AS called FROM queue_events WHERE token_id=t.id AND event_type='TOKEN_CALLED') c ON true
+  WHERE t.hospital_id=${res.locals.user.hospitalId}::uuid AND service_date >= (now() AT TIME ZONE 'UTC')::date-29
+  GROUP BY 1,2 ORDER BY 1,2`;
+  res.json(rows);
+});
 admin.get('/analytics', roles('ADMIN'), validate(), async (_req, res) => {
   const rows = await db.$queryRaw<
     {

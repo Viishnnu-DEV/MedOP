@@ -4,7 +4,10 @@ import { z } from 'zod';
 import { env } from '../../config';
 import { db } from '../../db';
 import { validate } from '../../middleware/http';
-import { authenticated } from '../../middleware/auth';
+import { authenticated,roles } from '../../middleware/auth';
+import {checkFactor,provision} from './factor';
+import {HttpError} from '../../middleware/http';
+import argon2 from 'argon2';
 import { auth } from './service';
 export const limit = (max: number) =>
   rateLimit({
@@ -60,15 +63,30 @@ authRouter.post(
     z
       .object({
         identifier: z.string().trim().toLowerCase().min(1).max(254),
+        code:z.string().regex(/^\d{6}$/).optional(),
         password: z.string().min(1).max(128),
       })
       .strict(),
   ),
   async (_req, res) => {
     const { identifier, password } = res.locals.input.body;
-    await session(res, await auth.login(identifier, password));
+    await session(res, await auth.login(identifier, password,res.locals.input.body.code));
   },
 );
+authRouter.post('/factor',authenticated,roles('ADMIN','AUDITOR'),limit(6),validate(z.object({password:z.string().min(1).max(128),code:z.string().regex(/^\d{6}$/).optional()}).strict()),async(_req,res)=>{
+  const user=await db.user.findUniqueOrThrow({where:{id:res.locals.user.id}});
+  const {password,code}=res.locals.input.body;
+  if(user.totpActive||!await argon2.verify(user.passwordHash,password))throw new HttpError(403,'DENIED','Cannot configure authenticator.');
+  res.set('Cache-Control','no-store');
+  if(!code){
+    const {secret,stored}=provision();
+    await db.user.update({where:{id:user.id,totpActive:false},data:{totp:stored}});
+    res.json({secret});return;
+  }
+  if(!user.totp)throw new HttpError(400,'SETUP','Start setup first.');
+  await checkFactor(user.id,user.totp,code,true);
+  await session(res,user.id);
+});
 authRouter.get('/me', authenticated, validate(), (_req, res) =>
   res.json({ user: res.locals.user }),
 );

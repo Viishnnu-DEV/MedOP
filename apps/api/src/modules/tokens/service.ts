@@ -7,6 +7,7 @@ import { missing } from '../hospitals/router';
 import { append } from '../audit/append';
 import { reference, qrHash, qrCard } from '../../lib/qr';
 import type { Role } from '@medichain/shared';
+import {notifyNext} from '../queue/notices';
 export type Actor = { id: string; role: Role; hospitalId: string | null };
 export const issueInput = z
   .object({
@@ -14,6 +15,7 @@ export const issueInput = z
     hospitalId: z.string().uuid(),
     serviceDate: z.string().date().optional(),
     patientId: z.string().uuid().optional(),
+    dependentId:z.string().uuid().optional(),
     walkIn: z
       .object({
         displayName: z.string().trim().min(1).max(100),
@@ -54,6 +56,7 @@ export function scope(actor: Actor): Prisma.OpTokenWhereInput {
   };
 }
 export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
+  if(input.dependentId&&actor.role!=='PATIENT')throw forbidden();
   if (
     actor.role === 'PATIENT'
       ? input.patientId || input.walkIn
@@ -83,12 +86,14 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
             },
           });
           if (!d) throw missing();
+          if(input.dependentId&&!await tx.dependent.findFirst({where:{id:input.dependentId,ownerId:actor.id}}))throw missing();
           const now = new Date(),
             hours = d.serviceHours as Record<string, [string, string]>,
             window = hours[now.getUTCDay()],
             clock = now.toISOString().slice(11, 16);
           if (
             !d.tokenIssuanceOpen ||
+            d.holidays.includes(date)||d.closedDays.includes(now.getUTCDay())||
             (Object.keys(hours).length &&
               (!window || clock < window[0] || clock >= window[1]))
           )
@@ -117,8 +122,10 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
           const sequence = counter!.last_number;
           if (d.maxTokensPerDay !== null && sequence > d.maxTokensPerDay)
             throw conflict();
+          const ahead=await tx.opToken.count({where:{departmentId:d.id,serviceDate,status:{in:['WAITING','CALLED','IN_CONSULTATION']}}});
           const t = await tx.opToken.create({
             data: {
+              dependentId:input.dependentId,estimate:ahead*d.avgConsultMinutes,
               sequence,
               tokenNumber: `${d.code}-${String(sequence).padStart(3, '0')}`,
               patientId: patient.id,
@@ -130,6 +137,7 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
             },
           });
           await append(tx, t, d.publicRef, actor.id, 'TOKEN_ISSUED', null);
+          if(!ahead)await notifyNext(tx,t);
           return t;
         },
         { maxWait: 60000, timeout: 15000 },

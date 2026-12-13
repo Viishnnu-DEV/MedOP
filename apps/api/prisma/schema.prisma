@@ -26,6 +26,11 @@ enum Status {
 }
 
 enum EventType {
+  HOLD_REQUESTED
+  HOLD_APPROVED
+  HOLD_REJECTED
+  PATIENT_ARRIVED
+  OPERATIONS_UPDATED
   TOKEN_ISSUED
   TOKEN_CALLED
   CONSULTATION_STARTED
@@ -61,6 +66,10 @@ model Hospital {
 }
 
 model User {
+  dependents Dependent[]
+  totp String?
+  totpActive Boolean @default(false)
+  totpStep Int @default(0)
   sessions     Session[]
   id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   role         Role               @default(PATIENT)
@@ -98,6 +107,11 @@ model LoginBackoff {
 }
 
 model Department {
+  paused Boolean @default(false)
+  bulletin String?
+  holidays String[] @default([])
+  closedDays Int[] @default([])
+  supportEnabled Boolean @default(false)
   id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   publicRef         String              @unique @default(dbgenerated("gen_random_uuid()")) @map("public_ref") @db.Uuid
   hospitalId        String              @map("hospital_id") @db.Uuid
@@ -140,6 +154,18 @@ model DepartmentCounter {
 }
 
 model OpToken {
+  dependentId String? @db.Uuid
+  dependent Dependent? @relation(fields:[dependentId,patientId],references:[id,ownerId])
+  hold String?
+  holdUntil DateTime? @db.Timestamptz(3)
+  arrived Boolean @default(false)
+  assistance Boolean @default(false)
+  note String?
+  rating Int?
+  comment String?
+  receipt String? @unique @db.Uuid
+  estimate Float?
+  notices Notice[]
   id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tokenNumber     String       @map("token_number")
   sequence        Int
@@ -160,6 +186,22 @@ model OpToken {
   @@unique([hospitalId, departmentId, serviceDate, tokenNumber])
   @@unique([departmentId, serviceDate, sequence])
   @@map("op_tokens")
+}
+model Dependent {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation(fields:[ownerId],references:[id])
+  alias String
+  visits OpToken[]
+  @@unique([id,ownerId])
+}
+model Notice {
+  id String @id @default(uuid()) @db.Uuid
+  tokenId String @db.Uuid
+  token OpToken @relation(fields:[tokenId],references:[id])
+  kind String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([tokenId,createdAt])
 }
 
 model QueueEvent {

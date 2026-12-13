@@ -9,9 +9,9 @@ export function append(
   eventType: EventType,
   oldStatus: Status | null,
   reason?: string,
+  createdAt=new Date(),
 ) {
-  const id = randomUUID(),
-    createdAt = new Date();
+  const id = randomUUID();
   const hash = eventHash({
     eventId: id,
     eventType,

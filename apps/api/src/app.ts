@@ -13,6 +13,7 @@ import { validate } from './middleware/http';
 import { db } from './db';
 import { chainClient } from './blockchain/chainClient';
 import { admin } from './modules/admin/router';
+import { extensions } from './modules/queue/extensions';
 export const app = express();
 app.disable('x-powered-by');
 app.use(
@@ -31,6 +32,7 @@ app.use((req, _res, next) => {
   next();
 });
 app.use('/api/auth', authRouter);
+app.use('/api',extensions);
 app.use('/api', directory);
 app.use('/api', tokens);
 app.use('/api', queue);

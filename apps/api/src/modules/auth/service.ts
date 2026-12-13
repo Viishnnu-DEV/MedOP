@@ -5,6 +5,7 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { db } from '../../db';
 import { env } from '../../config';
 import { HttpError } from '../../middleware/http';
+import {checkFactor} from './factor';
 export const unauthorized = () =>
   new HttpError(401, 'UNAUTHENTICATED', 'Sign in required.');
 const fields = {
@@ -12,11 +13,12 @@ const fields = {
   role: true,
   hospitalId: true,
   displayName: true,
+  totpActive:true,
 } as const;
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
 const fallback = argon2.hash(randomUUID(), { type: argon2.argon2id });
 export class AuthService {
-  async login(identifier: string, password: string) {
+  async login(identifier: string, password: string,code?:string) {
     const key = createHmac('sha256', env.JWT_SECRET)
       .update(identifier)
       .digest('hex');
@@ -35,6 +37,10 @@ export class AuthService {
         ON CONFLICT(login_key) DO UPDATE SET failures=least(login_backoff.failures+1,12),
         retry_at=now() + CASE WHEN login_backoff.failures>=4 THEN interval '1 second' * power(2,least(login_backoff.failures-4,8)) ELSE interval '0 seconds' END`;
       throw loginDenied();
+    }
+    if(user.totpActive){
+      if(!code||!user.totp)throw new HttpError(401,'FACTOR_REQUIRED','Enter your authenticator code.');
+      await checkFactor(user.id,user.totp,code);
     }
     await db.loginBackoff.deleteMany({ where: { key } });
     return user.id;

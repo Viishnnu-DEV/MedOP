@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import {eventTypes} from '@medichain/shared';
 import request from 'supertest';
 import { app } from '../src/app';
 import { db } from '../src/db';
@@ -31,6 +32,8 @@ it('hashes only the versioned public fields and puts only an opaque reference in
     name: 'private',
   };
   expect(canonical(injected)).not.toContain('private');
+  for(const eventType of eventTypes)expect(canonical({...injected,eventType})).not.toContain('private');
+  expect(eventHash({...e,eventType:'HOLD_REQUESTED',newStatus:'WAITING'})).toBe('0x37da688ca39189de7d3dd80a19ecdaa33bdc9c9025e193283204253e8c319750');
   expect(eventHash(injected)).toBe(
     '0x90adf51bd64844b03cef76dae7ba5e7d2d138fdd62b95cd75fc4990f1283851f',
   );

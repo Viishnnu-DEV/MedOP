@@ -81,6 +81,7 @@ test('patient to completed consultation to verified on-chain commitment', async 
     await auditor
       .getByRole('listitem')
       .filter({ hasText: 'CONSULTATION_COMPLETED' })
+      .first()
       .getByRole('button', { name: 'Verify event' })
       .click();
     await expect(
@@ -89,7 +90,7 @@ test('patient to completed consultation to verified on-chain commitment', async 
     await auditor.getByRole('button', { name: 'Verify batch' }).click();
     await expect(
       auditor.getByRole('heading', { name: 'VERIFIED', exact: true }),
-    ).toHaveCount(4);
+    ).toHaveCount(28,{timeout:30000});
   } finally {
     await Promise.all([patient, doctor, admin, auditor].map((p) => p.close()));
   }

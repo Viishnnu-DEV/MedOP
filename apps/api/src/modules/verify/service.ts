@@ -35,7 +35,10 @@ export async function verify(
     proof = z
       .array(z.string().regex(/^0x[0-9a-f]{64}$/))
       .safeParse(e.merkleProof);
+  let current=hash;
+  const steps=proof.data?.map(sibling=>({sibling,parent:current=proofRoot(current,[sibling])}));
   const result = {
+    steps,onChainRoot:null as string|null,
     eventId: id,
     hashMatches: hash === e.eventHash,
     proofValid:
@@ -60,6 +63,7 @@ export async function verify(
       onChainRootMatches = receipt.root === a.batchRoot;
     return {
       ...result,
+      onChainRoot:receipt.root,
       onChainRootMatches,
       verdict: !onChainRootMatches
         ? 'MISMATCH'
