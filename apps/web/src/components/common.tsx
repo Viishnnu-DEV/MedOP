@@ -1,4 +1,5 @@
 import {tr} from '../i18n';
+import {Skeleton,EmptyState,Input} from './ui';
 import { useId, useState, type FormEvent } from 'react';
 export function values(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
@@ -44,7 +45,7 @@ export function Field({
   return (
     <label>
       {tr(label)}
-      <input name={name} type={type} required={required} minLength={minLength} maxLength={maxLength} autoComplete={autoComplete}/>
+      <Input name={name} type={type} required={required} minLength={minLength} maxLength={maxLength} autoComplete={autoComplete}/>
     </label>
   );
 }
@@ -56,11 +57,9 @@ export function Info({
   error?: Error | null;
 }) {
   return error ? (
-    <p className="error" role="alert">
-      {error.message}
-    </p>
+    <div className="error" role="alert"><EmptyState kind="error">{error.message}</EmptyState></div>
   ) : pending ? (
-    <p role="status">Loading…</p>
+    <Skeleton/>
   ) : null;
 }
 export const qrNote =

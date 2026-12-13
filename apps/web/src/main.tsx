@@ -30,6 +30,9 @@ import { Info } from './components/common';
 import { DeskTitle, Icon, type IconName } from './components/Visual';
 import { api, useRead, type User } from './api/client';
 import './style.css';
+import './components/ui/tokens.css';
+import {Theme,Gallery} from './components/ui';
+declare const __DESIGN__:boolean;
 function ScanLink() {
   const { ref } = useParams();
   return <Verify initial={ref} />;
@@ -67,7 +70,7 @@ function Site() {
         <Link className="brand" to="/">
           <span className="brand-glyph"><Icon name="links"/></span><strong>MediChain</strong><span className="brand-op">OP</span>
         </Link>
-        <nav><Language/>
+        <nav><Language/><Theme/>
           {u ? (
             <>
               <NavLink to="/desk"><Icon name="desk"/>{tr('My desk')}</NavLink>
@@ -93,6 +96,7 @@ function Site() {
         ) : (
           <Routes><Route path="/receipt/:id" element={<Receipt/>}/><Route path="/check-in/:id" element={<CheckIn patient={u?.role==='PATIENT'}/>}/>
             <Route path="/" element={<Landing signedIn={!!u} />} />
+            {__DESIGN__&&<Route path="/design" element={<Gallery/>}/>}
             <Route path="/login" element={<Access key="login" />} />
             <Route path="/register" element={<Access key="register" register />} />
             <Route path="/desk" element={desk} />
