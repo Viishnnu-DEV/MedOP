@@ -42,6 +42,16 @@ it('scopes profiles, locks holds and keeps operations out of public surfaces',as
   const events=await db.queueEvent.findMany({where:{tokenId:t.id}});
   expect(events.map(e=>e.eventType)).toContain('HOLD_APPROVED');
   expect(events.every(e=>e.eventHash.length===66&&e.newStatus==='WAITING')).toBe(true);
+  await control({holidays:[]}).expect(200);
+  const own=await request(app).post('/api/tokens').set(p).send({hospitalId:d.hospitalId,departmentId:d.id}).expect(201);
+  const path=`/api/tokens/${own.body.id}`;
+  await request(app).post(path+'/operations').set(p).send({action:'request'}).expect(200);
+  await request(app).post(path+'/operations').set(m).send({action:'reject'}).expect(200);
+  await request(app).post(path+'/operations').set(p).send({action:'request'}).expect(409);
+  await request(app).patch(path+'/status').set(m).send({action:'CALLED'}).expect(409);
+  await request(app).patch(path+'/status').set(p).send({action:'CANCELLED',reason:'Changed plans'}).expect(200);
+  expect(await db.notice.count({where:{tokenId:own.body.id,kind:'Token cancelled'}})).toBe(1);
+  expect(await db.queueEvent.count({where:{tokenId:own.body.id,eventType:'HOLD_REJECTED'}})).toBe(1);
   let payload:unknown;changes.once('change',value=>payload=value);publish({...t,note:'private'});
   expect(JSON.stringify(payload)).not.toMatch(forbidden);
 });

@@ -52,6 +52,8 @@ async function apply(
   if(target==='CALLED'){
     const [dept]=await tx.$queryRaw<{paused:boolean}[]>`SELECT paused FROM departments WHERE id=${t.departmentId}::uuid FOR SHARE`;
     if(dept?.paused)throw conflict();
+    // SKIP LOCKED can pass a concurrent operation, but never a protected hold.
+    if(await tx.opToken.count({where:{departmentId:t.departmentId,serviceDate:t.serviceDate,status:'WAITING',sequence:{lt:t.sequence},holdUntil:{gt:new Date()}}}))throw conflict();
   }
   if(t.holdUntil&&t.holdUntil>new Date()&&['CALLED','NO_SHOW'].includes(target))throw conflict();
   const event = transition(
@@ -96,6 +98,11 @@ queue.patch(
       { action, reason } = res.locals.input.body;
     const t = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM op_tokens WHERE id=${id}::uuid FOR UPDATE`;
+      if(action==='CALLED'&&['DOCTOR','QUEUE_MANAGER'].includes(res.locals.user.role)){
+        const t=await tx.opToken.findFirst({where:{id,...scope(res.locals.user)}});
+        if(!t)throw missing();
+        if(t.serviceDate.toISOString().slice(0,10)!==today()||await tx.opToken.count({where:{departmentId:t.departmentId,serviceDate:t.serviceDate,status:'WAITING',sequence:{lt:t.sequence}}}))throw conflict();
+      }
       return apply(tx, id, res.locals.user, action, reason);
     });
     publish(t);
