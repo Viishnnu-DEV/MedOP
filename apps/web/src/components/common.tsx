@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import { useId, useState, type FormEvent } from 'react';
 export function values(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
@@ -28,7 +29,7 @@ export function Field({
   const password=type==='password';
   if(password) return (
     <div className="password-field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{tr(label)}</label>
       <div className="password-control">
         <input id={id} name={name} type={visible?'text':'password'} required={required} minLength={minLength} maxLength={maxLength} autoComplete={autoComplete}/>
         <button className="password-eye" type="button" aria-controls={id} aria-label={visible?'Hide password':'Show password'} title={visible?'Hide password':'Show password'} onClick={()=>setVisible(v=>!v)}>
@@ -42,7 +43,7 @@ export function Field({
   );
   return (
     <label>
-      {label}
+      {tr(label)}
       <input name={name} type={type} required={required} minLength={minLength} maxLength={maxLength} autoComplete={autoComplete}/>
     </label>
   );

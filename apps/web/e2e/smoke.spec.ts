@@ -72,7 +72,13 @@ test('patient to completed consultation to verified on-chain commitment', async 
     await expect(patient.getByText('COMPLETED', { exact: true })).toBeVisible({
       timeout: 15000,
     });
+    await patient.getByLabel('Queue rating').selectOption('5');
+    await patient.getByRole('button',{name:'Save feedback'}).click();
+    await expect(patient.getByText('Feedback received.')).toBeVisible();
+    await patient.getByRole('link',{name:'Visit receipt'}).click();
+    await expect(patient.getByRole('heading',{name:'TOKEN_ISSUED'})).toBeVisible();
     await login(admin, 'admin');
+    await expect(admin.getByText('Hourly load · UTC')).toBeVisible();
     await admin.getByRole('button', { name: 'Run anchoring now' }).click();
     await expect(admin.getByText('CONFIRMED', { exact: true })).toBeVisible({
       timeout: 20000,
@@ -88,6 +94,7 @@ test('patient to completed consultation to verified on-chain commitment', async 
       auditor.getByRole('heading', { name: 'VERIFIED', exact: true }),
     ).toBeVisible();
     await auditor.getByRole('button', { name: 'Verify batch' }).click();
+    await expect(auditor.locator('.roots').first()).toContainText('On-chain root');
     await expect(
       auditor.getByRole('heading', { name: 'VERIFIED', exact: true }),
     ).toHaveCount(28,{timeout:30000});

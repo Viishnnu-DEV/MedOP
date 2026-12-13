@@ -1,6 +1,24 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+.language{width:auto;max-width:9rem}
+.television{width:100%;background:#061328;min-height:100vh;text-align:center;--ink:white;--muted:white;color:white;font-size:clamp(1.4rem,4vw,5rem)}
+.television strong{font:700 15vw monospace;color:#7effda}
+.television button{font-size:1rem}
+.heat{display:grid;grid-template-columns:repeat(24,1fr);text-align:center;font:clamp(.55rem,1vw,.9rem) monospace}
+.heat span{padding-block:.5rem;overflow-wrap:anywhere}
+.roots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr));gap:1rem}
+.roots code,.path code{display:block;margin:.5rem 0;overflow-wrap:anywhere}
+.path li,.audit-feed li[data-lit=true]{border-left:3px solid #14947c;padding-left:1rem}
+.path li{animation:trace .6s both}
+@keyframes trace{from{transform:translateY(6px);opacity:.4}to{opacity:1}}
+@media print{
+ body *{visibility:hidden}
+ body:has(.poster) .poster,body:has(.poster) .poster *,body:not(:has(.poster)) .verification,body:not(:has(.poster)) .verification *{visibility:visible;color:black!important;background:white!important;animation:none!important}
+ .poster,.verification{position:absolute;top:0;left:0;width:100%}
+ .proof-card{break-before:page}
+ button,nav,header,footer{display:none!important}
+}
 
 :root{
   font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif;

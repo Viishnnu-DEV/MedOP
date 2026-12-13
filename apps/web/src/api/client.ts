@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 import type { Role, TokenStatus } from '@medichain/shared';
 export type User = {
+  totpActive:boolean;
   id: string;
   role: Role;
   displayName: string;
@@ -15,6 +16,7 @@ export type Hospital = {
   isActive?: boolean;
 };
 export type Dept = {
+  paused:boolean;bulletin:string|null;closedDays:number[];holidays:string[];supportEnabled:boolean;
   id: string;
   name: string;
   code: string;
@@ -22,6 +24,7 @@ export type Dept = {
   avgConsultMinutes?: number;
 };
 export type Token = {
+  arrived?:boolean;assistance?:boolean;note?:string;hold?:string;holdUntil?:string;receipt?:string;rated?:boolean;dependent?:string;hospital?:string;department?:string;serving?:string;paused?:boolean;bulletin?:string;
   id: string;
   sequence: number;
   tokenNumber: string;

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState,lazy,Suspense } from 'react';
+const Insights=lazy(async()=>({default:(await import('../admin/Insights.js')).Insights}));
 import { useMutation } from '@tanstack/react-query';
 import { api, useRead, useWrite } from '../../api/client';
 import { Info } from '../../components/common';
@@ -11,6 +12,7 @@ type EventRow = {
   anchoringStatus: string;
 };
 type Result = {
+  steps?:{sibling:string;parent:string}[];onChainRoot?:string;batchId?:string;
   eventId: string;
   verdict: string;
   hashMatches: boolean;
@@ -30,12 +32,17 @@ type Anchor = {
   network: string;
   transactionHash?: string;
 };
-function Verification({ r }: { r: Result }) {
+function Verification({ r,explorer }: { r: Result;explorer?:string }) {
   return (
     <article className="proof-card">
       <h3 className={'verdict ' + r.verdict}>
         {r.verdict === 'MISMATCH' ? 'Flagged for investigation' : r.verdict}
       </h3>
+      <p>Batch <code>{r.batchId??'Pending'}</code></p>
+      <ol className="path"><li>Event hash <code>{r.eventHash}</code></li>
+      {r.steps?.map((step,i)=><li key={i} style={{animationDelay:`${i*.18}s`}}>Sibling {i+1} <code>{step.sibling}</code>Sorted-pair hash <code>{step.parent}</code></li>)}</ol>
+      <div className="roots"><div>Computed root<code>{r.steps?.at(-1)?.parent??r.eventHash}</code></div><div>On-chain root<code>{r.onChainRoot??'Not available'}</code></div></div>
+      {explorer&&r.txHash&&<a href={new URL(`/tx/${r.txHash}`,explorer).href} target="_blank" rel="noreferrer">View transaction</a>}
       <dl>
         {Object.entries({
           'Event ID': r.eventId,
@@ -73,6 +80,7 @@ function Verification({ r }: { r: Result }) {
   );
 }
 export function Audit({ admin }: { admin: boolean }) {
+  const health=useRead<{network:string;chainId:number;address:string;last:string;pending:number;explorer?:string}>('/chain/health',true,true),chain=health.data;
   const [page, setPage] = useState(1),
     events = useRead<EventRow[]>(`/audit/events?page=${page}`, true, true),
     anchors = useRead<Anchor[]>('/anchors', true, true),
@@ -94,6 +102,9 @@ export function Audit({ admin }: { admin: boolean }) {
   return (
     <>
       <h2>Audit workspace</h2>
+      <Info error={health.error} pending={health.isPending}/>
+      {chain&&<section><h3>{chain.network} · Chain {chain.chainId}</h3><code>{chain.address}</code><p>Last confirmation: {chain.last??'None'} · {chain.pending} pending</p>{chain.chainId===31337&&<strong>Local Hardhat resets on restart. Previous commitments may be unavailable.</strong>}</section>}
+      {admin&&<Suspense fallback={<Info pending/>}><Insights/></Suspense>}
       <p>
         Verify queue history against a blockchain commitment without disclosing
         patient details.
@@ -104,7 +115,7 @@ export function Audit({ admin }: { admin: boolean }) {
         {events.data?.length === 0 && <p>No events on this page.</p>}
         <ol className="audit-feed">
           {events.data?.map((e) => (
-            <li key={e.id}>
+            <li key={e.id} data-lit={e.anchoringStatus==='ANCHORED'}>
               <strong>{e.eventType}</strong> ·{' '}
               {new Date(e.createdAt).toLocaleString()}
               <p>
@@ -160,11 +171,12 @@ export function Audit({ admin }: { admin: boolean }) {
           </article>
         ))}
       </section>
-      <section aria-live="polite">
+      <section className="verification" aria-live="polite">
         <h2>Verification result</h2>
+        {verify.data&&<button onClick={()=>window.print()}>Print verification report</button>}
         <Info pending={verify.isPending} error={verify.error} />
         {verify.data?.map((r) => (
-          <Verification key={r.eventId} r={r} />
+          <Verification key={r.eventId} r={r} explorer={chain?.explorer}/>
         ))}
         {verify.isIdle && <p>Select an event or batch to verify.</p>}
       </section>

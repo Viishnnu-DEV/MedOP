@@ -10,10 +10,12 @@ import {
 } from '../../api/client';
 import { Field, Info, values } from '../../components/common';
 import { Verify } from './Verify';
+import {Controls,Actions} from './Controls';
 import { DeskTitle, Metric, Segments } from '../../components/Visual';
 const queueViews=['All','Waiting','In progress','Closed'] as const;
 export function QueueDesk({ user }: { user: User }) {
-  const departments = useRead<Dept[]>('/me/departments'),
+  const departments = useRead<Dept[]>('/me/departments',true,true),
+    [search,find]=useState(''),
     [dept, setDept] = useState(''),
     [walk, setWalk] = useState(false),
     [issueError, setIssueError] = useState(''),
@@ -29,6 +31,7 @@ export function QueueDesk({ user }: { user: User }) {
   const [view,setView]=useState<typeof queueViews[number]>('All');
   const rows=q.data?.filter(t=>view==='All'||(view==='Waiting'?t.status==='WAITING':view==='In progress'?['CALLED','IN_CONSULTATION'].includes(t.status):['CANCELLED','NO_SHOW','COMPLETED'].includes(t.status)));
   useLive(undefined, dept);
+  const d=departments.data?.find(item=>item.id===dept);
   return (
     <>
       <div id="operations"><DeskTitle label="Care operations" title="Department queue" detail="Choose a department to see today’s tokens and consultation activity." icon="queue"/></div>
@@ -44,8 +47,9 @@ export function QueueDesk({ user }: { user: User }) {
         </select>
       </label>
       <Info pending={departments.isPending} error={departments.error} />
-      {dept && (
+      {dept && d && (
         <>
+          <Controls key={dept} d={d} user={user} rows={q.data}/>
           {user.role === 'RECEPTIONIST' && (
             <section>
               <h2>Issue token</h2>
@@ -124,8 +128,8 @@ export function QueueDesk({ user }: { user: User }) {
             <h2>Today’s queue</h2>
             {report.data&&<div className="metric-grid"><Metric label="Issued today" value={report.data.total}/><Metric label="Waiting" value={report.data.counts.WAITING??0}/><Metric label="Completed" value={report.data.counts.COMPLETED??0}/></div>}
             {doctor && (
-              <button
-                disabled={write.isPending}
+              <button data-key="n"
+                disabled={write.isPending||d.paused}
                 onClick={() =>
                   write.mutate({ path: `/departments/${dept}/call-next` })
                 }
@@ -141,14 +145,15 @@ export function QueueDesk({ user }: { user: User }) {
             </p>
             <Segments label="Filter department queue" items={queueViews} value={view} onChange={setView}/>
             {rows?.length===0&&view!=='All'&&<p className="empty-panel">No matching tokens.</p>}
-            {rows?.map((t) => (
+            <label>Find token<input type="search" value={search} onChange={e=>find(e.target.value)}/></label>
+            {rows?.filter(t=>t.tokenNumber.includes(search.trim().toUpperCase())).map((t) => (
               <article className="queue-row" key={t.id}>
                 <h3>{t.tokenNumber}</h3>
                 <p className="badge" data-status={t.status} aria-live="polite">
                   {t.status}
                 </p>
                 {doctor && ['CALLED', 'IN_CONSULTATION'].includes(t.status) && (
-                  <button
+                  <button data-key={t.status==='CALLED'?'s':'c'}
                     disabled={write.isPending}
                     onClick={() =>
                       write.mutate({
@@ -168,7 +173,8 @@ export function QueueDesk({ user }: { user: User }) {
                       : 'Complete consultation'}
                   </button>
                 )}
-                {(t.status === 'CALLED' ||
+                <Actions user={user} t={t} d={d}/>
+                {user.role!=='ADMIN'&&(t.status === 'CALLED' ||
                   t.status === 'NO_SHOW' ||
                   (t.status === 'WAITING' && user.role !== 'DOCTOR')) && (
                   <details>

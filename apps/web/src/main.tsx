@@ -1,3 +1,8 @@
+import {Language,tr} from './i18n';
+import {Display,Receipt,CheckIn} from './pages/public/Shared';
+import {Inbox} from './pages/patient/Extras';
+import {Factor} from './pages/public/Access';
+if('serviceWorker' in navigator)void navigator.serviceWorker.register('/sw.js');
 import { createRoot } from 'react-dom/client';
 import {
   BrowserRouter,
@@ -62,31 +67,31 @@ function Site() {
         <Link className="brand" to="/">
           <span className="brand-glyph"><Icon name="links"/></span><strong>MediChain</strong><span className="brand-op">OP</span>
         </Link>
-        <nav>
+        <nav><Language/>
           {u ? (
             <>
-              <NavLink to="/desk"><Icon name="desk"/>My desk</NavLink>
-              <NavLink to="/profile"><Icon name="user"/>Profile &amp; help</NavLink>
+              <NavLink to="/desk"><Icon name="desk"/>{tr('My desk')}</NavLink>
+              <NavLink to="/profile"><Icon name="user"/>{tr('Profile & help')}</NavLink>
               <button
                 onClick={async () => {
                   await api('/auth/logout', 'POST');
-                  qc.clear();
+                  qc.clear();sessionStorage.removeItem('pass');localStorage.removeItem('browserAlerts');
                   go('/');
                 }}
               >
-                Sign out
+                {tr('Sign out')}
               </button>
             </>
           ) : (
-            <Link className="nav-pill" to="/login">Sign in</Link>
+            <Link className="nav-pill" to="/login">{tr('Sign in')}</Link>
           )}
         </nav>
       </header>
-      <main>
+      <main>{u?.role==='PATIENT'&&<Inbox/>}
         {me.isPending ? (
           <Info pending />
         ) : (
-          <Routes>
+          <Routes><Route path="/receipt/:id" element={<Receipt/>}/><Route path="/check-in/:id" element={<CheckIn patient={u?.role==='PATIENT'}/>}/>
             <Route path="/" element={<Landing signedIn={!!u} />} />
             <Route path="/login" element={<Access key="login" />} />
             <Route path="/register" element={<Access key="register" register />} />
@@ -119,7 +124,7 @@ function Site() {
                     <section><h2>Your profile</h2><p>
                       {u.displayName} · {u.role}
                     </p>
-                    </section><section><h2>Visit support</h2><p>
+                    </section>{['ADMIN','AUDITOR'].includes(u.role)&&<Factor active={u.totpActive}/>}<section><h2>Visit support</h2><p>
                       For token corrections or help with a visit, contact the
                       hospital reception desk.
                     </p><Link to="/desk" className="button">Return to my desk</Link></section>
@@ -147,7 +152,7 @@ function Site() {
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={new QueryClient()}>
     <BrowserRouter>
-      <Site />
+      <Routes><Route path="/display/:id" element={<Display/>}/><Route path="*" element={<Site/>}/></Routes>
     </BrowserRouter>
   </QueryClientProvider>,
 );
