@@ -473,3 +473,36 @@ After each phase: run lint, typecheck, and tests; fix failures before continuing
 - When blocked, pick the simplest compliant option, note it in `docs/DECISIONS.md`, and continue.
 - Verify claims by running the code and tests before saying something works.
 - Position the project as: **"MediChain OP — A Privacy-Conscious, Blockchain-Verified Outpatient Token and Queue Management System."** Be honest in all UI copy and docs: blockchain adds auditability, not speed; estimates are approximate; this is a prototype.
+
+## 22. v2 Scope
+
+Extend the working MVP, do not rebuild it. This section authorizes the following additions to the original scope. All existing privacy, security, RBAC, append-only history, synthetic-only, FIFO and non-goal constraints still apply. No identifying or medical data on-chain, in QR codes, realtime messages or logs. No AI diagnosis, payments, NFTs, trading, medical triage, urgency ordering or cross-hospital identity. Blockchain adds auditability, not speed.
+
+### Delivery sequence
+
+1. Stabilize: review and commit outstanding redesign, registration fixes, tests and handover; exclude secrets, local environment files and real data. Preserve Docker Compose and PostgreSQL local development. Keep database URLs environment-configurable for future hosted PostgreSQL.
+2. Phase 1 backend and tests, then Phase 1 frontend. Add tests for every feature. Extend the seed with synthetic patients, completed visits and sample feedback.
+3. Phase 2 design system, then screen-by-screen redesign, then polish, documentation and measurements.
+4. Run `npm run ci` and commit after each step. Use strict TypeScript, Zod for inputs, parameterized queries, existing RBAC middleware and rate limits on public endpoints. Record decisions in `docs/DECISIONS.md`. Update README, architecture, privacy, demo and status handover. Demonstrate notifications, running late, display, receipts, analytics and Merkle verification.
+
+### Phase 1 features
+
+- Patient notifications: in-app feed and opt-in browser Notification API for next, called, delay and cancellation. A `NotificationProvider` interface with a mock/console adapter permits later SMS/email. No PII in messages.
+- One-time, policy-limited running-late request near the front or when called, with staff approval/rejection, visible hold duration and an audited event for each action. No automatic reorder or change to the state machine.
+- Minimal strictly owned dependent profiles and token requests. Completed visits support public opaque audit receipts containing only token reference, event types, timestamps, hashes, proof status and verdict. Accept a 1–5 feedback rating and optional short sanitized queue-only comment, rejecting medical and long free text. Admin sees aggregates.
+- Remember English, Tamil or Hindi via JSON localization. Installable PWA with icons, manifest and an offline last-token card including QR.
+- Public full-screen `/display/:departmentId`: now serving and next five numbers, optional toggleable SpeechSynthesis, realtime and polling fallback. No names. Printable self-check-in QR opens the department request screen using an opaque identifier.
+- Reception: arrival flag and event, operational-only notes and quick search. Doctors: department pause/resume, optional delay announcements to patients/display, N/S/C keyboard actions and arrival sound cue. Managers/admins: department broadcasts, holidays/closed days, CSV daily reports, configurable staff-only assistance flag that never affects order.
+- Admin analytics: hourly load heatmap, average wait by hour, estimated vs actual wait, no-show trend, feedback score and busiest day using charts. Optional TOTP for admins and auditors.
+- Auditors: animated Merkle path from event hash through each sibling to root, compared with on-chain root side by side. Clearly indicate verified, pending, flagged for investigation or chain unavailable. Network, chain ID, address, last anchor and pending count widget; configured public explorer links; visible Hardhat restart warning. PII-free printable batch report with hashes, proofs and verdicts. Document environment-driven persistent testnet support; never claim an unperformed deployment.
+- Extend forbidden-field tests to receipts, notifications, displays, realtime and new events. Route new event types through the existing canonical hashing, batching and verification pipeline with deliberate golden vectors.
+
+### Phase 2 — Ticket × Ledger
+
+- Calm premium dark-first design and polished light alternative; follow system preference until explicitly switched and remember the selection. Aurora mesh, glass surfaces, inner highlights, CSS tokens for navy, mint/teal success, violet/blue accents and coral alerts. Every status has an icon and text. Distinct display, body and mono typography with fallbacks.
+- Perforated, notched ticket with shimmer, large number, department, hospital and QR; issuance flip/tear. Live queue road with glowing you and now-serving markers, progress pulses and a called ring. Linked audit trail lights for anchored/verified events. Accurate animated Merkle visualizer. Keep and refine the Three.js chain, reduced-motion handling and static fallback.
+- Motion for transitions, reordering, counters, skeletons and toasts; no motion-only meaning. Inline SVG empty queue, no token, offline, error and success illustrations. Patient bottom navigation and generous touch targets. Collapsible staff sidebar, compact tables, sticky actions and Ctrl/Cmd+K palette. High-contrast TV display.
+- Landing page with interactive ticket and chain, three steps, privacy explanation, interactive demo teaser and FAQs. Estimates are approximate; QR identifies a token, not a person.
+- Build and use `apps/web/src/components/ui` tokens, Button, Card, Badge, Input, Modal, Toast, Tabs, Table, Skeleton, EmptyState, Stepper and StatusPill. Show all in a development-only `/design` gallery.
+- WCAG 2.1 AA basics: 4.5:1 contrast, visible focus, keyboard access, live updates, accessible labels, landmarks and status text. Test 320/390/768/1280/1440px without overflow. Lazy-load 3D and charts; optimize fonts and images. Aim for Lighthouse performance ≥90 and accessibility ≥95 on landing and token pages. Run Playwright screenshot and axe checks in both themes.
+- Run the app, exercise features, capture light/dark screenshots, and report actual checks, counts, scores, deviations and remaining privacy/legal, security, contract audit, persistent-chain, signer custody and provider risks. No unverified claims.
