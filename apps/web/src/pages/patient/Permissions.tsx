@@ -42,6 +42,73 @@ type HospitalChoices = {
   isActive: boolean;
   history: (ConsentDecision & { dependentId: string | null })[];
 };
+type Verification = {
+  verdict: 'VERIFIED' | 'PENDING_ANCHOR' | 'MISMATCH' | 'CHAIN_UNAVAILABLE';
+  txHash: string | null;
+  network: string | null;
+  anchoredAt: string | null;
+  explorer: string | null;
+};
+const verdicts = {
+  VERIFIED: '✓ Verified · unchanged',
+  PENDING_ANCHOR: '◷ Pending confirmation',
+  MISMATCH: '! Flagged for investigation',
+  CHAIN_UNAVAILABLE: '○ Chain unavailable',
+};
+function DecisionProof({
+  hospitalId,
+  dependentId,
+  revision,
+}: {
+  hospitalId: string;
+  dependentId: string | null;
+  revision: number;
+}) {
+  const verification = useMutation({
+    mutationFn: () =>
+      api<Verification>('/consents/verify', 'POST', {
+        hospitalId,
+        dependentId,
+        revision,
+      }),
+    networkMode: 'always',
+  });
+  const result = verification.data;
+  return (
+    <div className="decision-proof">
+      <Button
+        className="secondary"
+        disabled={verification.isPending}
+        onClick={() => verification.mutate()}
+      >
+        {tr('Verify record')}
+      </Button>
+      <Info pending={verification.isPending} error={verification.error} />
+      {result && (
+        <div aria-live="polite">
+          <strong className={result.verdict}>
+            {tr(verdicts[result.verdict])}
+          </strong>
+          {result.anchoredAt && (
+            <p>{new Date(result.anchoredAt).toLocaleString()}</p>
+          )}
+          {result.txHash && (
+            <details>
+              <summary>Transaction details</summary>
+              <p>{result.network}</p>
+              <code>{result.txHash}</code>
+              {result.explorer && (
+                <a target="_blank" rel="noreferrer" href={result.explorer}>
+                  View transaction ↗
+                </a>
+              )}
+            </details>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function Permissions() {
   const initial = useLocation().state;
@@ -225,20 +292,33 @@ export function Permissions() {
                 {!history.length ? (
                   <p>{tr('No decisions yet.')}</p>
                 ) : (
-                  <ol>
-                    {history.map((item) => (
-                      <li key={item.revision}>
-                        <strong>{tr(choices[item.purpose][1])}</strong>
-                        <span>
-                          {tr(item.granted ? 'Allowed' : 'Withdrawn')} · v
-                          {item.policy}
-                        </span>
-                        <time dateTime={item.recordedAt}>
-                          {new Date(item.recordedAt).toLocaleString()}
-                        </time>
-                      </li>
-                    ))}
-                  </ol>
+                  <>
+                    <p>
+                      Verification checks that the record is unchanged. It
+                      cannot confirm that it was correct.
+                    </p>
+                    <ol>
+                      {history.map((item) => (
+                        <li
+                          key={`${selected.id}:${item.dependentId}:${item.revision}`}
+                        >
+                          <strong>{tr(choices[item.purpose][1])}</strong>
+                          <span>
+                            {tr(item.granted ? 'Allowed' : 'Withdrawn')} ·
+                            Policy v{item.policy}
+                          </span>
+                          <time dateTime={item.recordedAt}>
+                            {new Date(item.recordedAt).toLocaleString()}
+                          </time>
+                          <DecisionProof
+                            hospitalId={selected.id}
+                            dependentId={item.dependentId}
+                            revision={item.revision}
+                          />
+                        </li>
+                      ))}
+                    </ol>
+                  </>
                 )}
               </Card>
             </aside>

@@ -15,6 +15,15 @@ subtask(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD).setAction(
 );
 const config: HardhatUserConfig = {
   solidity: '0.8.20',
-  networks: { localhost: { url: 'http://127.0.0.1:8545', chainId: 31337 } },
+  networks: {
+    localhost: { url: 'http://127.0.0.1:8545', chainId: 31337 },
+    amoy: {
+      chainId: 80002,
+      url: process.env.AMOY_RPC_URL || 'https://polygon-amoy.drpc.org',
+      accounts: process.env.AMOY_DEPLOYER_KEY
+        ? [process.env.AMOY_DEPLOYER_KEY]
+        : [],
+    },
+  },
 };
 export default config;

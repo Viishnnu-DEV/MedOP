@@ -3,6 +3,43 @@ import { db } from '../db';
 import { merkle } from '../lib/merkle';
 import { chainClient, confirmations, type Chain } from './chainClient';
 import { changes } from '../realtime/events';
+import type { Prisma } from '@prisma/client';
+type Leaf = { id: string; event_hash: string };
+async function storeBatch(
+  tx: Prisma.TransactionClient,
+  chain: Chain,
+  rows: Leaf[],
+  kind: 'queue' | 'consent',
+) {
+  if (!rows.length) return;
+  const { root, proofs } = merkle(rows.map((e) => e.event_hash)),
+    batchId = keccak256(randomBytes(32));
+  await tx.blockchainAnchor.create({
+    data: {
+      batchId,
+      batchRoot: root,
+      eventCount: rows.length,
+      network: chain.network,
+      contractAddress: chain.address,
+    },
+  });
+  if (kind === 'consent') {
+    await tx.consentProof.createMany({
+      data: rows.map((row, i) => ({
+        recordId: row.id,
+        batchId,
+        leafIndex: i,
+        merkleProof: proofs[i]!,
+      })),
+    });
+    return;
+  }
+  for (const [i, row] of rows.entries())
+    await tx.queueEvent.update({
+      where: { id: row.id },
+      data: { batchId, leafIndex: i, merkleProof: proofs[i] },
+    });
+}
 const size = () =>
   Math.max(1, Math.min(1000, Number(process.env.ANCHOR_BATCH_SIZE ?? 50)));
 async function reserve(chain: Chain, hospitalId?: string) {
@@ -20,35 +57,46 @@ async function reserve(chain: Chain, hospitalId?: string) {
     const rows = await tx.$queryRaw<
       { id: string; event_hash: string }[]
     >`SELECT e.id,e.event_hash FROM queue_events e JOIN op_tokens t ON t.id=e.token_id WHERE t.hospital_id=${oldest.token.hospitalId}::uuid AND e.anchoring_status='PENDING' AND e.batch_id IS NULL ORDER BY e.created_at,e.id LIMIT ${size()} FOR UPDATE OF e SKIP LOCKED`;
-    if (!rows.length) return;
-    const { root, proofs } = merkle(rows.map((e) => e.event_hash)),
-      batchId = keccak256(randomBytes(32));
-    await tx.blockchainAnchor.create({
-      data: {
-        batchId,
-        batchRoot: root,
-        eventCount: rows.length,
-        network: chain.network,
-        contractAddress: chain.address,
-      },
+    await storeBatch(tx, chain, rows, 'queue');
+  });
+}
+async function reserveConsent(chain: Chain, hospitalId?: string) {
+  return db.$transaction(async (tx) => {
+    // The consent table is INSERT/SELECT only. A transaction-scoped lock serializes
+    // reservations without granting UPDATE on immutable decision records.
+    const [lease] = await tx.$queryRaw<
+      { acquired: boolean }[]
+    >`SELECT pg_try_advisory_xact_lock(hashtext(current_schema()),hashtext('medichain-consent')) AS acquired`;
+    if (!lease?.acquired) return;
+    const oldest = await tx.consentRecord.findFirst({
+      where: { hospitalId, proof: null },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { hospitalId: true },
     });
-    for (const [i, row] of rows.entries())
-      await tx.queueEvent.update({
-        where: { id: row.id },
-        data: { batchId, leafIndex: i, merkleProof: proofs[i] },
-      });
+    if (!oldest) return;
+    const rows = await tx.$queryRaw<
+      Leaf[]
+    >`SELECT c.id,c.event_hash FROM consent_records c
+      WHERE c.hospital_id=${oldest.hospitalId}::uuid AND NOT EXISTS
+      (SELECT 1 FROM consent_proofs p WHERE p.record_id=c.id)
+      ORDER BY c.created_at,c.id LIMIT ${size()}`;
+    await storeBatch(tx, chain, rows, 'consent');
   });
 }
 export async function runAnchor(chain = chainClient(), hospitalId?: string) {
   if (!chain.address) return;
   await reserve(chain, hospitalId);
+  await reserveConsent(chain, hospitalId);
   const candidates = await db.blockchainAnchor.findMany({
     where: {
       network: chain.network,
       contractAddress: chain.address,
       status: { not: 'CONFIRMED' },
       retryAt: { lte: new Date() },
-      events: { some: { token: { hospitalId } } },
+      OR: [
+        { events: { some: { token: { hospitalId } } } },
+        { consentProofs: { some: { record: { hospitalId } } } },
+      ],
     },
     orderBy: { retryAt: 'asc' },
     take: 10,
@@ -67,12 +115,13 @@ export async function runAnchor(chain = chainClient(), hospitalId?: string) {
     )
       continue;
     try {
-      let receipt = await chain.read(a.batchId);
+      let receipt = await chain.read(a.batchId, a.transactionHash ?? undefined);
       if (receipt.root === ZeroHash) {
         // A known pending transaction must not be broadcast a second time.
         const state = a.transactionHash
           ? await chain.txState?.(a.transactionHash)
           : undefined;
+        let known = a.transactionHash;
         if (
           !a.transactionHash ||
           state === 'failed' ||
@@ -81,6 +130,7 @@ export async function runAnchor(chain = chainClient(), hospitalId?: string) {
             Date.now() - a.submittedAt.getTime() > 120000)
         ) {
           const hash = await chain.submit(a.batchId, a.batchRoot);
+          known = hash;
           await db.blockchainAnchor.updateMany({
             where: claim,
             data: {
@@ -90,7 +140,7 @@ export async function runAnchor(chain = chainClient(), hospitalId?: string) {
             },
           });
         }
-        receipt = await chain.read(a.batchId);
+        receipt = await chain.read(a.batchId, known ?? undefined);
       }
       if (receipt.root !== ZeroHash && receipt.root !== a.batchRoot)
         throw Error('Root mismatch');
@@ -141,7 +191,8 @@ export function startWorker() {
     try {
       if (
         !threshold ||
-        (await db.queueEvent.count({ where: { batchId: null } })) >= size()
+        (await db.queueEvent.count({ where: { batchId: null } })) >= size() ||
+        (await db.consentRecord.count({ where: { proof: null } })) >= size()
       )
         await runAnchor();
     } catch {
@@ -158,8 +209,10 @@ export function startWorker() {
     1000 * Math.max(1, Number(process.env.ANCHOR_INTERVAL_SECONDS ?? 60)),
   );
   changes.on('change', trigger);
+  changes.on('consent', trigger);
   return () => {
     clearInterval(timer);
     changes.off('change', trigger);
+    changes.off('consent', trigger);
   };
 }

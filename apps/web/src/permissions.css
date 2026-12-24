@@ -239,3 +239,42 @@ html:not(:lang(en)) .bottom-nav a {
   font-size: 0.78rem;
   min-width: 0;
 }
+.decision-proof .secondary {
+  margin: 0.4rem 0;
+  padding: 0.6rem 1rem;
+  color: var(--mint);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.decision-proof details {
+  max-width: 100%;
+}
+.decision-proof code {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+.decision-proof summary,
+.decision-proof a,
+.hospital-number summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+.decision-proof summary::before,
+.hospital-number summary::before {
+  content: '＋';
+  margin-right: 0.5rem;
+}
+.decision-proof details[open] > summary::before,
+.hospital-number[open] > summary::before {
+  content: '−';
+}
+.choice-history ol li {
+  border-left: 2px solid var(--line);
+  padding-left: 0.9rem;
+}
+.choice-history ol li:has(.VERIFIED) {
+  border-color: var(--mint);
+}

@@ -39,6 +39,26 @@ describe('OPQueueAudit', () => {
       ),
     ).to.be.revertedWith('Not authorized');
   });
+  it('separates delegated anchoring from administration and honors revocation', async () => {
+    const c = await fixture(),
+      [, operator] = await ethers.getSigners();
+    const role = await c.getFunction('ANCHORER_ROLE')();
+    const delegated = c.connect(operator!);
+    await expect(delegated.getFunction('grantRole')(role, operator!.address)).to
+      .be.reverted;
+    await c.getFunction('grantRole')(role, operator!.address);
+    await delegated.getFunction('anchorBatch')(id, root);
+    expect((await c.getFunction('getAnchor')(id))[2]).to.equal(
+      operator!.address,
+    );
+    await expect(c.getFunction('anchorBatch')(id, root)).to.be.revertedWith(
+      'Already anchored',
+    );
+    await c.getFunction('revokeRole')(role, operator!.address);
+    await expect(
+      delegated.getFunction('anchorBatch')(ethers.id('another'), root),
+    ).to.be.revertedWith('Not authorized');
+  });
   it('rejects zero IDs and roots', async () => {
     const c = await fixture();
     await expect(

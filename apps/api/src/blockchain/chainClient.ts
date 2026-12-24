@@ -8,11 +8,12 @@ import {
 import { config } from 'dotenv';
 import { resolve } from 'node:path';
 import '../config';
-config({
-  path: resolve(__dirname, '../../.env.chain'),
-  quiet: true,
-  override: !process.env.AUDIT_CONTRACT_ADDRESS,
-});
+if (!process.env.CHAIN_ID || process.env.CHAIN_ID === '31337')
+  config({
+    path: resolve(__dirname, '../../.env.chain'),
+    quiet: true,
+    override: !process.env.AUDIT_CONTRACT_ADDRESS,
+  });
 export type Commitment = {
   root: string;
   timestamp: number;
@@ -22,7 +23,7 @@ export type Commitment = {
 export interface Chain {
   address: string;
   network: string;
-  read(batch: string): Promise<Commitment>;
+  read(batch: string, txHash?: string): Promise<Commitment>;
   submit(batch: string, root: string): Promise<string>;
   txState?(hash: string): Promise<'pending' | 'failed' | 'missing'>;
 }
@@ -69,7 +70,7 @@ export function chainClient(): Chain {
   return {
     address,
     network,
-    async read(batch) {
+    async read(batch, txHash) {
       const { rpc, c } = await connect();
       try {
         const [root, ts] = await c.getFunction('getAnchor')(batch);
@@ -80,7 +81,15 @@ export function chainClient(): Chain {
             transactionHash: null,
             confirmations: 0,
           };
-        const [log] = await c.queryFilter(c.getEvent('BatchAnchored')(batch));
+        const receipt = txHash ? await rpc.getTransactionReceipt(txHash) : null;
+        const from =
+          receipt?.blockNumber ??
+          Number(process.env.AUDIT_DEPLOYMENT_BLOCK ?? 0);
+        const [log] = await c.queryFilter(
+          c.getEvent('BatchAnchored')(batch),
+          from,
+          receipt?.blockNumber ?? 'latest',
+        );
         if (!log) throw Error('Missing receipt.');
         return {
           root,

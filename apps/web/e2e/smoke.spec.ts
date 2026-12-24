@@ -128,7 +128,12 @@ test('patient to completed consultation to verified on-chain commitment', async 
     ).toBeVisible();
     await patient.context().setOffline(false);
     await withdraw.click();
-    await expect(patient.getByText(/Withdrawn · v1/)).toBeVisible();
+    await expect(patient.getByText(/Withdrawn · Policy v1/)).toBeVisible();
+    await patient
+      .getByRole('button', { name: 'Verify record' })
+      .first()
+      .click();
+    await expect(patient.getByText(/Pending confirmation/)).toBeVisible();
     await patient.getByRole('link', { name: /Back to desk/ }).click();
     await patient
       .getByRole('combobox', { name: 'Hospital', exact: true })
@@ -237,6 +242,16 @@ test('patient to completed consultation to verified on-chain commitment', async 
     await expect(admin.getByText('CONFIRMED', { exact: true })).toBeVisible({
       timeout: 20000,
     });
+    await patient.goto('/permissions');
+    await expect(
+      patient.getByRole('button', { name: 'Verify record' }),
+    ).toHaveCount(2);
+    for (const decision of await patient
+      .getByRole('button', { name: 'Verify record' })
+      .all())
+      await decision.click();
+    await expect(patient.getByText(/Verified · unchanged/)).toHaveCount(2);
+    await quality(patient, 'verified-permissions');
     await login(auditor, 'auditor');
     await auditor
       .getByRole('listitem')

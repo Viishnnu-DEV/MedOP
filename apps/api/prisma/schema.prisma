@@ -172,6 +172,7 @@ model NurseAssignment {
 
 // One encrypted, append-only v2 event per decision. Consent can precede a token.
 model ConsentRecord {
+  proof ConsentProof?
   id String @id @default(uuid()) @db.Uuid
   patientId String @map("patient_id") @db.Uuid
   patient User @relation(fields: [patientId], references: [id])
@@ -186,6 +187,17 @@ model ConsentRecord {
   createdAt DateTime @map("created_at") @db.Timestamptz(3)
   @@unique([patientId,hospitalId,dependentId,revision],map:"consent_scope_revision")
   @@map("consent_records")
+}
+
+model ConsentProof {
+  recordId String @id @map("record_id") @db.Uuid
+  record ConsentRecord @relation(fields:[recordId],references:[id],onDelete:Restrict)
+  batchId String @map("batch_id")
+  anchor BlockchainAnchor @relation(fields:[batchId],references:[batchId],onDelete:Restrict)
+  leafIndex Int @map("leaf_index")
+  merkleProof Json @map("merkle_proof")
+  @@unique([batchId,leafIndex])
+  @@map("consent_proofs")
 }
 
 model DepartmentCounter {
@@ -274,6 +286,7 @@ model QueueEvent {
 }
 
 model BlockchainAnchor {
+  consentProofs ConsentProof[]
   id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batchId         String       @unique @map("batch_id")
   batchRoot       String       @map("batch_root")

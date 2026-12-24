@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { ZeroHash, id } from 'ethers';
+import { verifyConsent } from '../src/modules/verify/service';
+import { runAnchor } from '../src/blockchain/anchorWorker';
+import type { Chain } from '../src/blockchain/chainClient';
 import request from 'supertest';
 import { expect, it } from 'vitest';
 import { app } from '../src/app';
@@ -23,6 +27,82 @@ it('keeps the v2 commitment stable and separate from queue event v1', () => {
   expect(
     consentHash('synthetic-envelope', new Date('2026-12-24T00:00:00Z')),
   ).toBe('0xc84eea96acc256a9575586eb522ec06285b2aab0a8ee498447b9b0950f3c235d');
+});
+it('anchors decisions made before issuance, scopes verification and recovers after chain failure', async () => {
+  const { headers, user } = await session('patient.b');
+  const other = (await session('patient.a')).headers;
+  const hospital = await db.hospital.create({
+    data: { name: 'Proof fixture', address: 'Demo' },
+  });
+  const scope = { hospitalId: hospital.id, dependentId: null };
+  const verify = (revision: number) =>
+    verifyConsent({ ...scope, patientId: user.id, revision }, chain);
+  let online = false,
+    root = ZeroHash,
+    sends = 0;
+  const chain: Chain = {
+    address: 'consent-fixture',
+    network: 'fixture',
+    async read() {
+      if (!online) throw Error('offline');
+      return {
+        root,
+        timestamp: 42,
+        transactionHash: id('transaction'),
+        confirmations: 2,
+      };
+    },
+    async submit(_batch, digest) {
+      sends++;
+      root = digest;
+      return id('transaction');
+    },
+  };
+  for (const revision of [0, 1, 2]) {
+    await request(app)
+      .post('/api/consents')
+      .set(headers)
+      .send({
+        ...scope,
+        policy: 1,
+        purpose: 'INTAKE',
+        revision,
+        granted: revision !== 1,
+      })
+      .expect(201);
+  }
+  const lookup = (h: typeof headers) =>
+    request(app)
+      .post('/api/consents/verify')
+      .set(h)
+      .send({ ...scope, revision: 1 });
+  await lookup(other).expect(404);
+  const pending = await lookup(headers).expect(200);
+  expect(pending.body.verdict).toBe('PENDING_ANCHOR');
+  expect(pending.text).not.toMatch(
+    /patientId|dependentId|hospitalId|purpose|envelope|INTAKE|granted/,
+  );
+  await runAnchor(chain, hospital.id);
+  expect((await verify(2)).verdict).toBe('PENDING_ANCHOR');
+  const anchor = await db.blockchainAnchor.findFirstOrThrow({
+    where: { contractAddress: chain.address },
+  });
+  expect(anchor.eventCount).toBe(3);
+  expect(anchor.status).toBe('FAILED');
+  await db.blockchainAnchor.update({
+    where: { id: anchor.id },
+    data: { retryAt: new Date(0) },
+  });
+  online = true;
+  await runAnchor(chain, hospital.id);
+  await runAnchor(chain, hospital.id);
+  expect(sends).toBe(1);
+  for (const revision of [1, 2, 3])
+    expect((await verify(revision)).verdict).toBe('VERIFIED');
+  root = id('different');
+  expect((await verify(1)).verdict).toBe('MISMATCH');
+  online = false;
+  expect((await verify(1)).verdict).toBe('CHAIN_UNAVAILABLE');
 });
 it('serializes decisions, protects private scopes and fails closed immediately on withdrawal', async () => {
   const { user, headers: p } = await session('patient.b'),

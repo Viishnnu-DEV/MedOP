@@ -6,6 +6,8 @@ import { authenticated, roles } from '../../middleware/auth';
 import { validate } from '../../middleware/http';
 import { limit } from '../auth/router';
 import { changeConsent, openDecision, requireConsent } from './service';
+import { changes } from '../../realtime/events';
+import { verifyConsent } from '../verify/service';
 
 export const consentRouter = Router();
 const uuid = z.string().uuid().toLowerCase();
@@ -62,6 +64,32 @@ consentRouter.post(
           changeConsent(tx, scope, decision, revision),
         ),
       );
+    changes.emit('consent');
+  },
+);
+consentRouter.post(
+  '/verify',
+  roles('PATIENT'),
+  limit(40),
+  validate(
+    z
+      .object({
+        hospitalId: uuid,
+        dependentId: uuid.nullable().default(null),
+        revision: z.number().int().positive(),
+      })
+      .strict(),
+  ),
+  async (_req, res) => {
+    const { hospitalId, dependentId, revision } = res.locals.input.body;
+    res.json(
+      await verifyConsent({
+        patientId: res.locals.user.id,
+        hospitalId,
+        dependentId,
+        revision,
+      }),
+    );
   },
 );
 consentRouter.post(
