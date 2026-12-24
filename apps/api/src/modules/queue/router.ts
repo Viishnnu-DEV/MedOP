@@ -18,7 +18,7 @@ export const queue = Router();
 queue.get(
   '/me/departments',
   authenticated,
-  roles('DOCTOR', 'RECEPTIONIST', 'QUEUE_MANAGER', 'ADMIN'),
+  roles('DOCTOR', 'NURSE', 'RECEPTIONIST', 'QUEUE_MANAGER', 'ADMIN'),
   validate(),
   async (_req, res) => {
     const user = res.locals.user;
@@ -26,7 +26,11 @@ queue.get(
       await db.department.findMany({
         where: {
           hospitalId: user.hospitalId,
+          hospital: { isActive: true },
           isActive: true,
+          ...(user.role === 'NURSE'
+            ? { nurseAssignments: { some: { userId: user.id } } }
+            : {}),
           ...(user.role === 'DOCTOR'
             ? { assignments: { some: { userId: user.id } } }
             : {}),
@@ -44,6 +48,36 @@ queue.get(
         },
       }),
     );
+  },
+);
+queue.get(
+  '/nurse/queue/:id',
+  authenticated,
+  roles('NURSE'),
+  validate(undefined, idParam),
+  async (_req, res) => {
+    const actor = res.locals.user;
+    const department = await db.department.findFirst({
+      where: {
+        id: res.locals.input.params.id,
+        hospitalId: actor.hospitalId,
+        isActive: true,
+        hospital: { isActive: true },
+        nurseAssignments: { some: { userId: actor.id } },
+      },
+      select: {
+        tokens: {
+          where: {
+            serviceDate: new Date(today()),
+            status: { in: ['WAITING', 'CALLED', 'IN_CONSULTATION'] },
+          },
+          orderBy: { sequence: 'asc' },
+          select: { tokenNumber: true, status: true, arrived: true },
+        },
+      },
+    });
+    if (!department) throw missing();
+    res.set('Cache-Control', 'no-store').json(department.tokens);
   },
 );
 const query = z.object({ date: z.string().date().optional() }).strict();

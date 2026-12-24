@@ -1,5 +1,8 @@
 /* global self,caches,fetch,URL */
-const key = 'op-offline-v1';
+const key = 'op-offline-v2';
+self.addEventListener('activate', (e) =>
+  e.waitUntil(caches.delete('op-offline-v1')),
+);
 self.addEventListener('install', (e) =>
   e.waitUntil(caches.open(key).then((c) => c.add('/offline.html'))),
 );

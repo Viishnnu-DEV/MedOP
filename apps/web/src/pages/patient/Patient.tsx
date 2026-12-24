@@ -57,6 +57,15 @@ export function Patient() {
         detail="Choose where you’re going, then keep your token close."
         icon="ticket"
       />
+      <Link
+        className="permission-entry"
+        to="/permissions"
+        state={{ hospital, dependentId }}
+      >
+        <Icon name="shield" />
+        {tr('Manage permissions')}
+        <Icon name="arrow" />
+      </Link>
       {!!current?.length && (
         <div className="current-visits" aria-live="polite">
           {current.map((t) => (

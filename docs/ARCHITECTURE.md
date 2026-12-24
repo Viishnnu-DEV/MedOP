@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 1 permissions
+
+`modules/consent` uses a patient row lock to serialize competing changes across a patient's profiles. The latest event per purpose in a hospital/profile scope determines access. The client submits the last observed revision; stale changes receive 409. SQL protects history from updates and deletions. The restricted runtime role has only SELECT and INSERT on `consent_records`.
+
+`requireConsent` resolves an active token for today, verifies ownership or hospital and assignment, and checks the purpose against current decisions. Staff additionally require care-team access. Text extraction also requires storage. Protected operations must call the guard in their own transaction; the check endpoint is informational only. Queue events and token issuance do not depend on optional grants.
+
+`nurse_assignments` is distinct from doctor assignments. Nurses poll an assigned department's number-only queue every ten seconds. They have no standard staff token detail, report, modification, admin or audit privileges.
+
 ## V2 extensions
 
 `modules/queue/extensions.ts` adds role-scoped operations around the token row. The owner/dependent composite foreign key and PostgreSQL 16 partial unique index enforce active visit identity. Arrival, hold and note/assistance actions lock the token, preserve sequence and state, and append a canonical event. They use the same sorted-pair tree and verification path as status transitions. Public receipts project selected proof facts from that verifier.

@@ -1,5 +1,11 @@
 # Demonstrate one outpatient visit
 
+## Phase 1: consent and nurse permissions
+
+1. Sign in as `patient.a@demo.test`. Choose **Manage permissions** from the desk. Check the hospital and profile, allow **Visit questionnaire**, reload, then withdraw. Both decisions appear in the history. A second profile starts with its own choices.
+2. Request a General Medicine token. In a separate browser profile, sign in as `nurse.gm@demo.test` with the same synthetic demo password. Confirm that the assigned read-only General Medicine queue shows the active token. Mark it arrived from reception and allow one polling interval.
+3. As admin open **Configuration → staff**, choose the demo nurse, select departments and save. Check the nurse's department selector after refresh. Restore General Medicine before repeating the demo.
+
 ## V2 walkthrough
 
 1. Click **Demo token** to advance the sample. Use **How it works**, **Privacy** and **FAQs** to jump between sections. Change theme or language and reload. `/design` is available in Vite development.

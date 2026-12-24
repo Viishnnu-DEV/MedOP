@@ -1,5 +1,9 @@
 # Decisions
 
+- Phase 1 keeps consent separate from `queue_events`: decisions can precede token issuance, and public receipts project queue event types. An encrypted `ConsentRecord` is itself the append-only v2 event. Keep v1 serialization and batch verification byte-compatible. Chain submission for v2 is deferred to the Web3 phase.
+- Permissions start denied per hospital and owned profile. Serialize changes and authorization against the patient row, require the current revision, and allow withdrawal at inactive hospitals. Queue access stays independent of optional consent.
+- Nurses use explicit assignments and a minimal read-only projection. Generic staff access checks use allow-lists to avoid granting hospital-wide access to new roles. No automatic escalation or queue changes.
+
 - Show today's active tickets above the request form, using the existing owner-scoped history and UTC service date. Keep the complete history below. Use a local SVG campus and interactive sample token on the landing page; load the 3D chain in the privacy section where its purpose is explained. Keep optional authenticator input behind a native keyboard-accessible disclosure.
 
 - Use a per-tab session snapshot rather than persistent browser storage for offline QR data. This prioritizes privacy on shared devices over recovery after closing a tab. The offline page is read-only; receipt and API responses never enter the offline cache.

@@ -8,6 +8,8 @@ This is a **synthetic-data proof of concept**. Use invented details only. It doe
 
 ## Contents
 
+**Phase 1 addition:** [Consent and nurse workspace guide](docs/PHASE1.md). Synthetic only. Existing token numbering, FIFO, public receipts and v1 verification continue independently of optional permissions.
+
 1. [Install and start](#1-install-and-start)
 2. [Complete a visit](#2-complete-a-visit)
 3. [Use each workspace](#3-use-each-workspace)
@@ -63,6 +65,7 @@ All accounts below are synthetic. The local seed password is `Demo@12345`. Use s
 | `patient.b@demo.test` | Patient | Try a dependent in Pediatrics |
 | `reception@demo.test` | Receptionist | Search, verify QR and mark arrival |
 | `doctor.gm@demo.test` | Doctor | Call the next General Medicine token |
+| `nurse.gm@demo.test` | Nurse | View today's assigned active queue and arrival flags |
 | `manager@demo.test` | Queue manager | Configure a department and review reports |
 | `admin@demo.test` | Administrator | Review analytics and run anchoring |
 | `auditor@demo.test` | Auditor | Check event and batch proofs |
@@ -115,6 +118,7 @@ View the updated landing page: [Light theme](docs/screens/landing-light.png) · 
 | `/desk` | Role-specific workspace; patient anchors `#visit` and `#history` |
 | `/tokens/:id` | Patient pass, live queue, QR controls and after-visit actions |
 | `/profile` | Account, visit help and eligible authenticator settings |
+| `/permissions` | Patient decisions, profile and hospital selector, and private history |
 | `/v/:ref` | Staff verification of an opaque QR reference |
 | `/check-in/:id` | Public department poster destination |
 | `/display/:id` | Public number-only queue, announcements, optional speech and full screen |
@@ -166,6 +170,7 @@ Read `apps/api/prisma/schema.prisma` together with the SQL migrations. Prisma mo
 | `Hospital`, `Department`, `DoctorAssignment` | Scope, schedule, codes, limits and staff assignments |
 | `DepartmentCounter`, `OpToken` | Department/date counter, sequence, status, QR digest, expiry and operational flags |
 | `Dependent`, `Notice` | Owner-scoped aliases and fixed notification messages |
+| `ConsentRecord`, `NurseAssignment` | Encrypted v2 decisions and explicit department assignments |
 | `QueueEvent`, `BlockchainAnchor` | Append-only history, event digests, proofs and batch submission state |
 | `AdminAuditLog` | Privileged configuration actions |
 
@@ -215,6 +220,8 @@ All routes below are relative to `/api`. JSON writes require `Content-Type: appl
 | `GET /hospitals`, `/hospitals/:id/departments` | Active public directory |
 | `GET /me/departments`, `POST /patients/lookup` | Assigned staff departments and reception lookup |
 | `GET /me/tokens`, `/me/notifications` | Patient ticket history and notices |
+| `GET /consents`, `POST /consents`, `POST /consents/check` | Private decision history, change and server authorization check |
+| `GET /nurse/queue/:id` | Nurse-only active numbers for an assigned department |
 | `GET`, `POST /me/dependents` | Read or create owned aliases |
 | `POST /tokens`, `GET /tokens/:id` | Issue and retrieve a scoped ticket |
 | `POST /tokens/:id/qr/regenerate`, `/tokens/verify` | Rotate and verify opaque reference |
@@ -255,6 +262,7 @@ Use `.env.example` as a reference, not working credentials. Keep local `.env` ou
 | `POSTGRES_PASSWORD`, `DATABASE_URL` | Compose setup and migration access |
 | `APP_DATABASE_URL` | Restricted API database login |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | Independent backend secrets, each at least 32 characters |
+| `CONSENT_KEY` | Independent secret, 32 random bytes encoded as 64 hexadecimal characters |
 | `COOKIE_DOMAIN`, `CORS_ORIGIN` | Cookie scope and allowed browser origin |
 | `QR_BASE_URL`, `VITE_API_URL` | Browser-accessible QR origin and local API proxy target |
 | `CHAIN_RPC_URL`, `CHAIN_ID`, `CHAIN_NETWORK_NAME` | RPC endpoint and network identity; local chain ID 31337 |

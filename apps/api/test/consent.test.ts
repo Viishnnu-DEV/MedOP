@@ -1,0 +1,183 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { expect, it } from 'vitest';
+import { app } from '../src/app';
+import { db } from '../src/db';
+import { auth } from '../src/modules/auth/service';
+import { consentHash, openDecision } from '../src/modules/consent/service';
+import { issue } from '../src/modules/tokens/service';
+
+async function session(alias: string) {
+  const user = await db.user.findUniqueOrThrow({
+    where: { email: `${alias}@demo.test` },
+  });
+  return {
+    user,
+    headers: {
+      'X-MediChain-Request': '1',
+      Cookie: `access=${(await auth.issue(user.id)).access}`,
+    },
+  };
+}
+it('keeps the v2 commitment stable and separate from queue event v1', () => {
+  expect(
+    consentHash('synthetic-envelope', new Date('2026-12-24T00:00:00Z')),
+  ).toBe('0xc84eea96acc256a9575586eb522ec06285b2aab0a8ee498447b9b0950f3c235d');
+});
+it('serializes decisions, protects private scopes and fails closed immediately on withdrawal', async () => {
+  const { user, headers: p } = await session('patient.b'),
+    other = (await session('patient.a')).headers,
+    nurse = (await session('nurse.gm')).headers,
+    doctor = (await session('doctor.gm')).headers,
+    admin = (await session('admin')).headers;
+  const gm = await db.department.findFirstOrThrow({ where: { code: 'GM' } });
+  const dependent = await db.dependent.create({
+    data: { ownerId: user.id, alias: 'Fixture' },
+  });
+  const scope = { hospitalId: gm.hospitalId, dependentId: dependent.id };
+  // A fixture below the seeded counter avoids advancing the load test sequence.
+  const token = await db.opToken.create({
+    data: {
+      ...scope,
+      patientId: user.id,
+      departmentId: gm.id,
+      tokenNumber: 'GM-001',
+      sequence: 1,
+      serviceDate: new Date(),
+      qrReferenceHash: randomUUID(),
+      qrExpiresAt: new Date(Date.now() + 86400000),
+    },
+  });
+  const grant = {
+    ...scope,
+    purpose: 'INTAKE',
+    granted: true,
+    policy: 1,
+    revision: 0,
+  };
+  const write = (body: object, h = p) =>
+    request(app).post('/api/consents').set(h).send(body);
+  const check = (h: typeof p, purpose = 'INTAKE') =>
+    request(app)
+      .post('/api/consents/check')
+      .set(h)
+      .send({ tokenId: token.id, purpose });
+  await check(p).expect(403);
+  await write(grant, other).expect(404);
+  await write(grant, nurse).expect(403);
+  await write({ ...grant, patientId: user.id }).expect(400);
+  await write({ ...grant, policy: 0 }).expect(400);
+  const results = await Promise.all([write(grant), write(grant)]);
+  expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+  await check(p).expect(204);
+  await check(other).expect(404);
+  await check(nurse).expect(403);
+  await write({ ...grant, purpose: 'CARE_TEAM', revision: 1 }).expect(201);
+  await check(nurse).expect(204);
+  await check(doctor).expect(204);
+  await check(admin).expect(403);
+  await check(nurse, 'DOCUMENTS').expect(403);
+  await write({ ...grant, revision: 2, granted: false }).expect(201);
+  await check(p).expect(403);
+  await check(doctor).expect(403);
+  await check(nurse).expect(403);
+  await write(grant).expect(409);
+  const rows = await db.consentRecord.findMany({
+    where: scope,
+    orderBy: { revision: 'asc' },
+  });
+  expect(rows.map((r) => openDecision(r).granted)).toEqual([true, true, false]);
+  expect(JSON.stringify(rows)).not.toMatch(/INTAKE|CARE_TEAM|granted/);
+  expect(() => openDecision({ ...rows[0]!, dependentId: null })).toThrow();
+  await expect(
+    db.consentRecord.update({
+      where: { id: rows[0]!.id },
+      data: { revision: 5 },
+    }),
+  ).rejects.toThrow(/immutable/);
+  await expect(
+    db.consentRecord.delete({ where: { id: rows[0]!.id } }),
+  ).rejects.toThrow(/immutable/);
+  const read = await request(app).get('/api/consents').set(p).expect(200);
+  expect(read.headers['cache-control']).toContain('no-store');
+  expect(read.text).not.toMatch(/patientId|envelope|eventHash|@demo/);
+  expect(
+    (await request(app).get('/api/consents').set(other)).text,
+  ).not.toContain(dependent.id);
+  await request(app).get('/api/consents').set(admin).expect(403);
+  expect(await db.queueEvent.count({ where: { tokenId: token.id } })).toBe(0);
+});
+
+it('allows withdrawal but prevents new grants at an inactive hospital', async () => {
+  const p = (await session('patient.a')).headers;
+  const hospital = await db.hospital.create({
+    data: { name: 'Permission fixture', address: 'Demo' },
+  });
+  const choice = {
+    hospitalId: hospital.id,
+    purpose: 'DOCUMENTS',
+    granted: true,
+    policy: 1,
+    revision: 0,
+  };
+  const write = (fields: object) =>
+    request(app)
+      .post('/api/consents')
+      .set(p)
+      .send({ ...choice, ...fields });
+  await write({}).expect(201);
+  await db.hospital.update({
+    where: { id: hospital.id },
+    data: { isActive: false },
+  });
+  expect((await request(app).get('/api/consents').set(p)).text).toContain(
+    hospital.id,
+  );
+  await write({ revision: 1, granted: false }).expect(201);
+  await write({ revision: 2 }).expect(404);
+});
+
+it('limits the nurse to assigned, number-only queues and revokes assignment access without a new session', async () => {
+  const { headers: nurse, user } = await session('nurse.gm'),
+    admin = (await session('admin')).headers;
+  const d = await db.department.create({
+    data: { name: 'Fixture Ward', code: 'WARD', hospitalId: user.hospitalId! },
+  });
+  const p = (await session('patient.b')).user;
+  const t = await issue(p, { hospitalId: d.hospitalId, departmentId: d.id });
+  const assign = (departmentIds: string[]) =>
+    request(app)
+      .patch(`/api/admin/staff/${user.id}`)
+      .set(admin)
+      .send({ departmentIds });
+  const list = () => request(app).get(`/api/nurse/queue/${d.id}`).set(nurse);
+  const gm = await db.department.findFirstOrThrow({ where: { code: 'GM' } });
+  await list().expect(404);
+  await assign([randomUUID()]).expect(400);
+  await assign([gm.id, d.id]).expect(200);
+  expect((await list().expect(200)).body).toEqual([
+    { tokenNumber: 'WARD-001', status: 'WAITING', arrived: false },
+  ]);
+  for (const path of [
+    `/tokens/${t.id}`,
+    `/departments/${d.id}/queue`,
+    `/departments/${d.id}/report`,
+    '/audit/events',
+    '/admin/staff',
+  ])
+    await request(app)
+      .get('/api' + path)
+      .set(nurse)
+      .expect(403);
+  await request(app)
+    .post(`/api/departments/${d.id}/call-next`)
+    .set(nurse)
+    .expect(403);
+  await assign([gm.id]).expect(200);
+  await list().expect(404);
+  await request(app)
+    .post('/api/consents/check')
+    .set(nurse)
+    .send({ tokenId: t.id, purpose: 'INTAKE' })
+    .expect(404);
+});

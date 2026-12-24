@@ -47,7 +47,13 @@ export const summary = (t: OpToken) => ({
 });
 export function scope(actor: Actor): Prisma.OpTokenWhereInput {
   if (actor.role === 'PATIENT') return { patientId: actor.id };
-  if (actor.role === 'AUDITOR' || !actor.hospitalId) throw forbidden();
+  if (
+    !['DOCTOR', 'QUEUE_MANAGER', 'RECEPTIONIST', 'ADMIN'].includes(
+      actor.role,
+    ) ||
+    !actor.hospitalId
+  )
+    throw forbidden();
   return {
     hospitalId: actor.hospitalId,
     ...(actor.role === 'DOCTOR'

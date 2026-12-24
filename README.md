@@ -6,6 +6,12 @@
 
 Patients request a digital outpatient token and follow their queue. Staff manage consultations. Auditors can independently check a queue event against a Merkle root recorded by a small Solidity contract. PostgreSQL is the operational source of truth; blockchain adds auditability, not speed.
 
+## MEDRECALL integration · Phase 1
+
+**Demo data only.** Patients can manage separate questionnaire, care-team, document storage and text extraction permissions before requesting a token. Decisions are scoped to the hospital and selected profile. The API enforces withdrawal immediately, independently of blockchain availability. The nurse desk shows today's active numbers and arrival status in assigned departments only.
+
+The current release records encrypted consent choices, **not medical histories**. It does not run red-flag screening, escalate patients, accept documents or perform OCR. Private v2 decision hashes are stored off-chain; the existing on-chain verification remains for v1 queue events. See [Phase 1 handover](docs/PHASE1.md) for setup, permissions, screenshots and limits.
+
 ## Local demo
 
 Install Node **20.19+ (20.x)** and Docker with Compose. Start Docker, then run from the repository root:
@@ -43,6 +49,8 @@ Run `npm run ci` with Docker running. Stop the dev server first to release the P
 | `npm run build -w @medichain/web` | Build the browser application |
 
 Configuration placeholders are in `.env.example`. `DATABASE_URL` is for migration and setup; `APP_DATABASE_URL` is for the runtime login. Keep signer configuration in backend secret storage. The frontend only needs `VITE_API_URL`. The local API health endpoint is `http://localhost:4000/api/health`.
+
+`CONSENT_KEY` is a separate 32-byte key encoded as 64 hex characters. `npm run dev` creates one for a new local installation or adds a missing entry to an existing local `.env`. If copying `.env.example` manually, replace the placeholder. Keep the original key private and available for as long as the consent history is needed.
 
 The Playwright smoke test runs against separate local ports (4400, 5174 and 18545), a disposable schema and a real Hardhat node. Install Chromium once with `npx playwright install chromium` (on Windows the suite also supports an installed Chrome). `npm test` includes the browser flow. Leave Docker running.
 

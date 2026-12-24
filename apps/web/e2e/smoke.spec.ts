@@ -96,6 +96,26 @@ test('patient to completed consultation to verified on-chain commitment', async 
       patient.getByRole('heading', { name: 'Your tokens' }),
     ).toBeVisible();
     await quality(patient, 'desk');
+    await patient.getByRole('link', { name: 'Manage permissions' }).click();
+    await expect(patient.getByText('No decisions yet.')).toBeVisible();
+    await patient
+      .getByRole('button', { name: 'Allow: Visit questionnaire' })
+      .click();
+    await expect(patient.getByText('Choice saved.')).toBeVisible();
+    await patient.reload();
+    const withdraw = patient.getByRole('button', {
+      name: 'Withdraw: Visit questionnaire',
+    });
+    await expect(withdraw).toBeVisible();
+    await quality(patient, 'permissions');
+    await patient.context().setOffline(true);
+    await expect(
+      patient.getByText('Reconnect to review or change permissions.'),
+    ).toBeVisible();
+    await patient.context().setOffline(false);
+    await withdraw.click();
+    await expect(patient.getByText(/Withdrawn · v1/)).toBeVisible();
+    await patient.getByRole('link', { name: /Back to desk/ }).click();
     await patient
       .getByRole('combobox', { name: 'Hospital', exact: true })
       .selectOption({ label: 'DemoCare Hospital' });
@@ -110,6 +130,22 @@ test('patient to completed consultation to verified on-chain commitment', async 
       patient.getByRole('img', { name: 'Scannable reference for this token' }),
     ).toBeVisible();
     await quality(patient, 'ticket');
+    const nurse = await browser.newPage();
+    try {
+      await login(nurse, 'nurse.gm');
+      await expect(nurse.getByText('GM-014', { exact: true })).toBeVisible();
+      await expect(
+        nurse.getByRole('button', { name: 'Call next' }),
+      ).toHaveCount(0);
+      await expect(
+        nurse
+          .getByRole('combobox', { name: 'Department', exact: true })
+          .locator('option'),
+      ).toHaveCount(1);
+      await quality(nurse, 'nurse');
+    } finally {
+      await nurse.close();
+    }
     await patient.getByRole('link', { name: 'Back to desk' }).click();
     await patient
       .getByRole('link', { name: /GM-014.*Open live queue/ })

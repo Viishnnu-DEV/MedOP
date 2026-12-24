@@ -46,6 +46,13 @@ import { api, useRead, type User } from './api/client';
 import './style.css';
 import './components/ui/tokens.css';
 import './pages/public/landing.css';
+import './permissions.css';
+const Permissions = lazy(async () => ({
+  default: (await import('./pages/patient/Permissions.js')).Permissions,
+}));
+const Nurse = lazy(async () => ({
+  default: (await import('./pages/nurse/Nurse.js')).Nurse,
+}));
 import { Theme, Gallery } from './components/ui';
 declare const __DESIGN__: boolean;
 function ScanLink() {
@@ -113,6 +120,8 @@ function Site() {
       <div className="work-content">
         {u.role === 'PATIENT' ? (
           <Patient />
+        ) : u.role === 'NURSE' ? (
+          <Nurse />
         ) : u.role === 'AUDITOR' ? (
           <DeskTitle
             label="Audit workspace"
@@ -162,6 +171,7 @@ function Site() {
           </span>
           <strong>MediChain</strong>
           <span className="brand-op">OP</span>
+          <span className="demo-label">Demo data</span>
         </Link>
         {pathname === '/' && (
           <nav className="jump" aria-label="Explore">
@@ -223,6 +233,16 @@ function Site() {
             />
             <Route path="/desk" element={desk} />
             <Route
+              path="/permissions"
+              element={
+                u?.role === 'PATIENT' ? (
+                  <Permissions />
+                ) : (
+                  <Navigate to="/desk" replace />
+                )
+              }
+            />
+            <Route
               path="/tokens/:id"
               element={
                 u?.role === 'PATIENT' ? <Card /> : <Navigate to="/desk" />
@@ -257,6 +277,11 @@ function Site() {
                       <p>
                         {u.displayName} · {u.role}
                       </p>
+                      {u.role === 'PATIENT' && (
+                        <Link className="secondary" to="/permissions">
+                          {tr('Manage permissions')}
+                        </Link>
+                      )}
                     </section>
                     {['ADMIN', 'AUDITOR'].includes(u.role) && (
                       <Factor active={u.totpActive} />

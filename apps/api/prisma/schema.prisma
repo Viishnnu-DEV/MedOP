@@ -11,6 +11,7 @@ enum Role {
   PATIENT
   RECEPTIONIST
   DOCTOR
+  NURSE
   QUEUE_MANAGER
   ADMIN
   AUDITOR
@@ -60,6 +61,7 @@ model Hospital {
   address     String
   isActive    Boolean      @default(true) @map("is_active")
   staff       User[]
+  consents ConsentRecord[]
   departments Department[]
 
   @@map("hospitals")
@@ -82,6 +84,8 @@ model User {
   isActive     Boolean            @default(true) @map("is_active")
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   assignments  DoctorAssignment[]
+  nurseAssignments NurseAssignment[]
+  consents ConsentRecord[]
   tokens       OpToken[]
   events       QueueEvent[]
   actions      AdminAuditLog[]
@@ -125,6 +129,7 @@ model Department {
   allowRequeue      Boolean             @default(false) @map("allow_requeue")
   isActive          Boolean             @default(true) @map("is_active")
   assignments       DoctorAssignment[]
+  nurseAssignments NurseAssignment[]
   counters          DepartmentCounter[]
   tokens            OpToken[]
 
@@ -141,6 +146,33 @@ model DoctorAssignment {
 
   @@id([userId, departmentId])
   @@map("doctor_assignments")
+}
+
+model NurseAssignment {
+  userId String @map("user_id") @db.Uuid
+  departmentId String @map("department_id") @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  department Department @relation(fields: [departmentId], references: [id])
+  @@id([userId, departmentId])
+  @@map("nurse_assignments")
+}
+
+// One encrypted, append-only v2 event per decision. Consent can precede a token.
+model ConsentRecord {
+  id String @id @default(uuid()) @db.Uuid
+  patientId String @map("patient_id") @db.Uuid
+  patient User @relation(fields: [patientId], references: [id])
+  hospitalId String @map("hospital_id") @db.Uuid
+  hospital Hospital @relation(fields: [hospitalId], references: [id])
+  dependentId String? @map("dependent_id") @db.Uuid
+  dependent Dependent? @relation(fields: [dependentId,patientId], references: [id,ownerId])
+  revision Int
+  version Int @default(2)
+  envelope String
+  eventHash String @unique @map("event_hash")
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  @@unique([patientId,hospitalId,dependentId,revision],map:"consent_scope_revision")
+  @@map("consent_records")
 }
 
 model DepartmentCounter {
@@ -188,6 +220,7 @@ model OpToken {
   @@map("op_tokens")
 }
 model Dependent {
+  consents ConsentRecord[]
   id String @id @default(uuid()) @db.Uuid
   ownerId String @db.Uuid
   owner User @relation(fields:[ownerId],references:[id])

@@ -6,6 +6,8 @@ Synthetic Playwright fixtures, 1440px wide. The QR is blurred. Analytics and ver
 |---|---|---|
 | Introduction | [Dark](landing-dark.png) | [Light](landing-light.png) |
 | Patient desk | [Dark](desk-dark.png) | [Light](desk-light.png) |
+| Patient permissions | [Dark](permissions-dark.png) | [Light](permissions-light.png) |
+| Nurse desk | [Dark](nurse-dark.png) | [Light](nurse-light.png) |
 | Digital pass | [Dark](ticket-dark.png) | [Light](ticket-light.png) |
 | Public receipt | [Dark](receipt-dark.png) | [Light](receipt-light.png) |
 | Reception | [Dark](reception-dark.png) | [Light](reception-light.png) |

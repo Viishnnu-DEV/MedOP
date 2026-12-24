@@ -8,6 +8,8 @@ type Row = {
   role?: string;
   isActive: boolean;
   tokenIssuanceOpen?: boolean;
+  assignments?: { departmentId: string }[];
+  nurseAssignments?: { departmentId: string }[];
 };
 export function Management({ user }: { user: User }) {
   const [kind, setKind] = useState(
@@ -16,9 +18,16 @@ export function Management({ user }: { user: User }) {
     [id, setId] = useState('');
   const path = `/admin/${kind}`,
     q = useRead<Row[]>(path),
+    departments = useRead<Row[]>('/admin/departments', kind === 'staff'),
     write = useWrite();
+  const record = q.data?.find((r) => r.id === id);
+  const assigned = [
+    ...(record?.assignments ?? []),
+    ...(record?.nurseAssignments ?? []),
+  ];
   return (
-    <section id="configuration"><p className="section-kicker">Administration</p>
+    <section id="configuration">
+      <p className="section-kicker">Administration</p>
       <h2>Configuration</h2>
       <label>
         Manage
@@ -55,14 +64,20 @@ export function Management({ user }: { user: User }) {
           const f = values(e),
             data: Record<string, unknown> = {};
           for (const [k, v] of Object.entries(f)) {
-            if (!v) continue;
+            if (!v || k === 'departmentIds') continue;
             data[k] = ['avgConsultMinutes', 'maxTokensPerDay'].includes(k)
               ? Number(v)
               : ['isActive', 'tokenIssuanceOpen', 'allowRequeue'].includes(k)
                 ? v === 'true'
-                : k === 'departmentIds'
-                  ? v.split(',').map((s) => s.trim())
-                  : v;
+                : v;
+          }
+          if (kind === 'staff' && departments.data && !departments.error) {
+            const role = f.role || record?.role;
+            if (role === 'NURSE' || role === 'DOCTOR')
+              data.departmentIds =
+                data.isActive === false
+                  ? []
+                  : new FormData(e.currentTarget).getAll('departmentIds');
           }
           write.mutate({
             path: id ? `${path}/${id}` : path,
@@ -83,11 +98,16 @@ export function Management({ user }: { user: User }) {
             />
             <label>
               Role
-              <select name="role" required={!id}>
+              <select
+                name="role"
+                required={!id}
+                defaultValue={record?.role ?? ''}
+              >
                 <option value="">Select role</option>
                 {[
                   'RECEPTIONIST',
                   'DOCTOR',
+                  'NURSE',
                   'QUEUE_MANAGER',
                   'ADMIN',
                   'AUDITOR',
@@ -96,11 +116,25 @@ export function Management({ user }: { user: User }) {
                 ))}
               </select>
             </label>
-            <Field
-              name="departmentIds"
-              label="Assigned department IDs (comma-separated)"
-              required={false}
-            />
+            <Info pending={departments.isPending} error={departments.error} />
+            <fieldset className="assignments">
+              <legend>Assigned departments · doctors and nurses</legend>
+              {departments.data
+                ?.filter((d) => d.isActive)
+                .map((d) => (
+                  <label key={d.id}>
+                    <input
+                      type="checkbox"
+                      name="departmentIds"
+                      value={d.id}
+                      defaultChecked={assigned.some(
+                        (a) => a.departmentId === d.id,
+                      )}
+                    />
+                    {d.name}
+                  </label>
+                ))}
+            </fieldset>
           </>
         ) : (
           <>
@@ -139,7 +173,12 @@ export function Management({ user }: { user: User }) {
             </select>
           </label>
         ))}
-        <button disabled={write.isPending}>
+        <button
+          disabled={
+            write.isPending ||
+            (kind === 'staff' && (!departments.data || !!departments.error))
+          }
+        >
           {id ? 'Save changes' : 'Create record'}
         </button>
       </form>

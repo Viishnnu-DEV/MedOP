@@ -70,6 +70,7 @@ const s = z
     role: z.enum([
       'RECEPTIONIST',
       'DOCTOR',
+      'NURSE',
       'QUEUE_MANAGER',
       'ADMIN',
       'AUDITOR',
@@ -84,6 +85,7 @@ const sf = {
   isActive: true,
   displayName: true,
   assignments: { select: { departmentId: true } },
+  nurseAssignments: { select: { departmentId: true } },
 } as const;
 const audit = (
   tx: Prisma.TransactionClient,
@@ -174,13 +176,19 @@ for (const kind of ['hospitals', 'departments', 'staff'] as const) {
                   data: fields,
                   select: sf,
                 });
-            if (departmentIds || result.role !== 'DOCTOR') {
+            if (
+              departmentIds ||
+              result.role !== current?.role ||
+              !result.isActive
+            ) {
               const ids: string[] = departmentIds ?? [];
               if (
-                (ids.length && result.role !== 'DOCTOR') ||
+                (ids.length &&
+                  (!result.isActive ||
+                    !['NURSE', 'DOCTOR'].includes(result.role))) ||
                 ids.length !==
                   (await tx.department.count({
-                    where: { id: { in: ids }, hospitalId },
+                    where: { id: { in: ids }, hospitalId, isActive: true },
                   }))
               )
                 throw new HttpError(
@@ -192,12 +200,15 @@ for (const kind of ['hospitals', 'departments', 'staff'] as const) {
                 where: { userId: result.id },
               });
               const userId = result.id;
-              await tx.doctorAssignment.createMany({
-                data: ids.map((departmentId) => ({
-                  departmentId,
-                  userId,
-                })),
-              });
+              await tx.nurseAssignment.deleteMany({ where: { userId } });
+              const links = ids.map((departmentId) => ({
+                departmentId,
+                userId,
+              }));
+              if (result.role === 'NURSE')
+                await tx.nurseAssignment.createMany({ data: links });
+              if (result.role === 'DOCTOR')
+                await tx.doctorAssignment.createMany({ data: links });
               result = await tx.user.findUniqueOrThrow({
                 where: { id: result.id },
                 select: sf,

@@ -55,6 +55,7 @@ async function seed() {
       'patient.b': 'PATIENT',
       reception: 'RECEPTIONIST',
       'doctor.gm': 'DOCTOR',
+      'nurse.gm': 'NURSE',
       manager: 'QUEUE_MANAGER',
       admin: 'ADMIN',
       auditor: 'AUDITOR',
@@ -69,10 +70,13 @@ async function seed() {
           displayName: `Demo ${alias}`,
           role,
           passwordHash,
+          ...(role === 'NURSE'
+            ? { nurseAssignments: { create: { departmentId } } }
+            : {}),
           hospitalId: role === 'PATIENT' ? null : hospitalId,
         },
       });
-      if (role === 'DOCTOR')
+      if (role === 'DOCTOR' && user.role === 'DOCTOR')
         await tx.doctorAssignment.upsert({
           where: { userId_departmentId: { userId: user.id, departmentId } },
           update: {},

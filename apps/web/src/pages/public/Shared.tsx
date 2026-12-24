@@ -26,6 +26,7 @@ export function Display() {
   }, [speech, data?.serving]);
   return (
     <main className="television">
+      <span className="demo-label">Demo data</span>
       <Info error={error} pending={isPending} />
       <h1>{tr('Now serving')}</h1>
       <div aria-live="polite">

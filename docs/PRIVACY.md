@@ -1,5 +1,11 @@
 # Data boundaries and retention
 
+## Phase 1 consent
+
+Purpose, grant/withdrawal and policy version are encrypted using AES-256-GCM with a fresh 96-bit nonce and a separate backend key. The account, hospital, optional dependent, revision and timestamp remain relational metadata and are authenticated as associated data. A v2 hash commits to the randomized envelope and time. None of these records is sent to public receipts, QR codes, socket payloads or the blockchain in Phase 1.
+
+Permission history is visible only to its owner. Withdrawal denies subsequent authorization after commit; it does not erase earlier decisions. A browser must be online to change consent. Do not treat a cached display or prior permission check as authorization. Include encrypted histories and key recovery in any retention design. A key change requires a planned migration; the prototype does not rotate keys automatically.
+
 ## Additional v2 surfaces
 
 - A dependent is an owner-scoped nickname. Use invented nicknames only. Notifications use fixed phrases and may appear on lock screens. No phone, push or email provider is connected. Public displays receive refresh hints over SSE and refetch only numbers, pause state and a controlled announcement. Optional speech reads the called number aloud.

@@ -1,0 +1,213 @@
+.demo-label {
+  display: inline-flex;
+  margin-left: 0.45rem;
+  font:
+    650 0.76rem/1.4 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.01em;
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.6rem;
+  background: var(--soft);
+  color: var(--mint);
+  white-space: nowrap;
+}
+.permission-entry,
+.back-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--mint);
+  font-weight: 650;
+  text-decoration: none;
+}
+.permission-entry:hover,
+.back-link:hover {
+  text-decoration: underline;
+}
+.permission-entry {
+  margin: 0.5rem 0;
+}
+.consent-page {
+  max-width: 68rem;
+  margin: auto;
+}
+.consent-page h1 {
+  font-size: clamp(2rem, 5vw, 3.6rem);
+  margin: 0.5rem 0;
+  letter-spacing: -0.045em;
+}
+.consent-page .eyebrow {
+  margin-top: 1.25rem;
+  color: var(--mint);
+}
+.scope-controls,
+.permission-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+.scope-controls {
+  grid-template-columns: 1fr 1fr;
+  margin: 1.5rem 0;
+}
+.scope-controls label {
+  margin: 0;
+  min-width: 0;
+}
+.permission-layout section {
+  margin: 0;
+  padding: clamp(1rem, 2.5vw, 1.8rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+.permission-layout h2 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+.permission-layout h3 {
+  font-size: 1.07rem;
+  letter-spacing: -0.012em;
+}
+.permission-title,
+.nurse-queue li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+.permission-title span,
+.permission-row strong,
+.choice-history time,
+.choice-history span {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.permission-title span,
+.permission-row strong[data-active='true'] {
+  color: var(--mint);
+}
+.permission-title span {
+  font-weight: 650;
+  padding: 0.3rem 0.65rem;
+  background: var(--soft);
+  border-radius: 2rem;
+}
+.permission-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+.purpose-icon,
+.privacy-note > svg {
+  padding: 0.7rem;
+  background: var(--soft);
+  border-radius: 0.9rem;
+  color: var(--mint);
+  align-self: start;
+}
+.permission-row p {
+  margin: 0.35rem 0;
+  font-size: 0.95rem;
+}
+.permission-row button {
+  margin: 0;
+  min-width: 7rem;
+  border-radius: 0.85rem;
+  box-shadow: none;
+}
+.permission-row .secondary {
+  border: 1px solid var(--line);
+}
+.allow:enabled {
+  background: #006e65;
+}
+.choices > [role='status'] {
+  color: var(--mint);
+}
+.choices > p {
+  margin-bottom: 1.25rem;
+}
+.permission-layout .privacy-note {
+  background: linear-gradient(125deg, #10394a, #00575b);
+  margin-bottom: 1.25rem;
+}
+.privacy-note > svg {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 1rem;
+}
+.privacy-note h2,
+.privacy-note p {
+  color: white;
+}
+.choice-history li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem 0;
+  margin: 0;
+}
+.choice-history ol {
+  max-height: 26rem;
+  overflow: auto;
+}
+.nurse-queue li {
+  border-top: 1px solid var(--line);
+  padding: 1rem 0;
+}
+.nurse-queue li strong {
+  font: 700 1.5rem var(--mono);
+}
+.assignments {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.assignments label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 0.8rem;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  margin: 0;
+  cursor: pointer;
+}
+.assignments input {
+  width: 1.2rem;
+  min-height: 1.2rem;
+  accent-color: var(--mint);
+}
+@media (max-width: 850px) {
+  .permission-layout {
+    grid-template-columns: 1fr;
+  }
+  .scope-controls {
+    gap: 0.75rem;
+  }
+}
+@media (max-width: 560px) {
+  .scope-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .permission-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+  .permission-row button {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+  .consent-page {
+    padding-inline: 0.2rem;
+  }
+  .demo-label {
+    font-size: 0.69rem;
+  }
+}
