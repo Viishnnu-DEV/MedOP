@@ -56,6 +56,7 @@ export function Access({ register = false }: { register?: boolean }) {
     onSuccess: (r) => {
       qc.clear();
       sessionStorage.removeItem('pass');
+      sessionStorage.removeItem('visitDraft');
       qc.setQueryData(['/auth/me'], r);
       go('/desk');
     },

@@ -22,16 +22,38 @@ import { DeskTitle, Icon, Segments } from '../../components/Visual';
 const historyViews = ['All visits', 'Active', 'Past'] as const;
 const activeStatus = (s: string) =>
   ['WAITING', 'CALLED', 'IN_CONSULTATION'].includes(s);
-export function Patient() {
-  const check =
-    useLocation().state ??
-    JSON.parse(sessionStorage.getItem('checkIn') ?? 'null');
+export function Patient({ account }: { account: string }) {
+  const destination = useLocation().state;
+  const today = new Date().toISOString().slice(0, 10);
+  const [check] = useState(() => {
+    const poster =
+      destination ?? JSON.parse(sessionStorage.getItem('checkIn') ?? 'null');
+    const draft = JSON.parse(sessionStorage.getItem('visitDraft') ?? 'null');
+    return (
+      poster ??
+      (draft?.account === account && draft?.day === today ? draft : null)
+    );
+  });
   const [hospital, setHospital] = useState<string>(check?.hospitalId ?? ''),
     [dept, setDept] = useState<string>(check?.id ?? ''),
-    [dependentId, select] = useState('');
+    [dependentId, select] = useState<string>(check?.dependentId ?? '');
   useEffect(() => {
     sessionStorage.removeItem('checkIn');
   }, []);
+  useEffect(() => {
+    if (hospital || dependentId)
+      sessionStorage.setItem(
+        'visitDraft',
+        JSON.stringify({
+          account,
+          day: today,
+          hospitalId: hospital,
+          id: dept,
+          dependentId,
+        }),
+      );
+    else sessionStorage.removeItem('visitDraft');
+  }, [account, today, hospital, dept, dependentId]);
   const hospitals = useRead<Hospital[]>('/hospitals'),
     departments = useRead<Dept[]>(
       `/hospitals/${hospital}/departments`,
@@ -41,7 +63,9 @@ export function Patient() {
   const write = useWrite(),
     go = useNavigate();
   const [view, setView] = useState<(typeof historyViews)[number]>('All visits');
-  const today = new Date().toISOString().slice(0, 10);
+  const ready = departments.data?.some(
+    (d) => d.id === dept && d.tokenIssuanceOpen,
+  );
   const current = history.data?.filter(
     (t) => activeStatus(t.status) && t.serviceDate === today,
   );
@@ -84,6 +108,22 @@ export function Patient() {
         <section id="visit">
           <p className="section-kicker">Check-in</p>
           <h2>{tr('Request a token')}</h2>
+          <div className="visit-progress">
+            <span aria-live="polite">
+              {tr(
+                !hospital
+                  ? 'Select a hospital'
+                  : !ready
+                    ? 'Select a department'
+                    : 'Request token',
+              )}
+            </span>
+            <progress
+              value={ready ? 3 : hospital ? 2 : 1}
+              max={3}
+              aria-label={tr('Plan a visit')}
+            />
+          </div>
           <Profiles select={select} id={dependentId} />
           <label>
             {tr('Hospital')}
@@ -131,11 +171,7 @@ export function Patient() {
             )}
           </p>
           <button
-            disabled={
-              !departments.data?.some(
-                (d) => d.id === dept && d.tokenIssuanceOpen,
-              ) || write.isPending
-            }
+            disabled={!ready || write.isPending}
             onClick={() =>
               write.mutate(
                 {
@@ -149,6 +185,7 @@ export function Patient() {
                 {
                   onSuccess: (data) => {
                     const t = data as Token;
+                    sessionStorage.removeItem('visitDraft');
                     sessionStorage.setItem(
                       'pass',
                       JSON.stringify({ id: t.id, qr: t.qrImage }),
@@ -161,6 +198,19 @@ export function Patient() {
           >
             {tr('Request token')}
           </button>
+          {(hospital || dependentId) && (
+            <button
+              className="secondary"
+              disabled={write.isPending}
+              onClick={() => {
+                setHospital('');
+                setDept('');
+                select('');
+              }}
+            >
+              {tr('Start over')}
+            </button>
+          )}
           <Info error={write.error} />
         </section>
         <section id="history">
@@ -284,19 +334,21 @@ export function Card() {
                   {tr('Ahead of you')}: {t.ahead}
                 </span>
                 <span>
-                  You<b>{t.status === 'CALLED' ? 'Called' : 'Here'}</b>
+                  {tr('You')}
+                  <b>{tr(t.status === 'CALLED' ? 'Called' : 'Here')}</b>
                 </span>
               </div>
             )}
             <p>
               {t.range
-                ? `Estimated wait: ${t.range.min}–${t.range.max} minutes (${t.confidence} confidence)`
+                ? `${tr('Estimated wait')}: ${t.range.min}–${t.range.max} ${tr('minutes')} (${tr(t.confidence === 'medium' ? 'medium confidence' : 'low confidence')})`
                 : tr('No wait estimate available.')}
             </p>
           </div>
           <p>{tr('Approximate — actual time may vary.')}</p>
           <p>
-            Last updated: {new Date(query.dataUpdatedAt).toLocaleTimeString()}
+            {tr('Last updated')}:{' '}
+            {new Date(query.dataUpdatedAt).toLocaleTimeString()}
           </p>
 
           <p>{tr(qrNote)}</p>

@@ -211,3 +211,31 @@
     font-size: 0.69rem;
   }
 }
+.visit-progress {
+  display: grid;
+  gap: 0.55rem;
+  color: var(--mint);
+  margin: 1rem 0;
+  font-weight: 600;
+}
+.visit-progress progress {
+  accent-color: var(--mint);
+  width: 100%;
+  height: 0.7rem;
+}
+html:not(:lang(en)) :is(h1, h2, h3, .brand, .eyebrow) {
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+html:not(:lang(en)) .scene .preview {
+  max-width: 43%;
+  min-width: 0;
+}
+html:not(:lang(en)) .bottom-nav {
+  gap: 0.1rem;
+  flex-wrap: nowrap;
+}
+html:not(:lang(en)) .bottom-nav a {
+  font-size: 0.78rem;
+  min-width: 0;
+}

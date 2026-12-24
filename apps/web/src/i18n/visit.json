@@ -1,4 +1,13 @@
 {
+  "Start over": ["மீண்டும் தொடங்கவும்", "फिर से शुरू करें"],
+  "You": ["நீங்கள்", "आप"],
+  "Here": ["இங்கே", "यहाँ"],
+  "Estimated wait": ["காத்திருப்பு நேரம்", "अनुमानित प्रतीक्षा"],
+  "minutes": ["நிமிடங்கள்", "मिनट"],
+  "medium confidence": ["மிதமான நம்பகத்தன்மை", "मध्यम भरोसा"],
+  "low confidence": ["குறைந்த நம்பகத்தன்மை", "कम भरोसा"],
+  "Last updated": ["கடைசிப் புதுப்பிப்பு", "अंतिम अपडेट"],
+  "Verify record": ["பதிவைச் சரிபார்க்கவும்", "रिकॉर्ड सत्यापित करें"],
   "Manage permissions": ["அனுமதிகளை நிர்வகிக்கவும்", "अनुमतियाँ प्रबंधित करें"],
   "Your permissions": ["உங்கள் அனுமதிகள்", "आपकी अनुमतियाँ"],
   "Choose separately for each person and hospital. Your token and place in line are unaffected.": [

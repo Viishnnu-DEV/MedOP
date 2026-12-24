@@ -25,6 +25,20 @@ test('public introduction, gallery and remembered preferences', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Language').selectOption('ta');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
+  for (const [lang, text] of [
+    ['ml', 'പ്രവേശിക്കുക'],
+    ['te', 'సైన్ ఇన్'],
+  ] as const) {
+    await page.getByLabel('Language').selectOption(lang);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await page.goto('/');
+    await expect(page.locator('.arrival-actions')).toContainText(text);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBe(0);
+  }
 });
 test('new patient can register, sign out and sign back in with a masked password', async ({
   page,
@@ -122,6 +136,12 @@ test('patient to completed consultation to verified on-chain commitment', async 
     await patient
       .getByRole('combobox', { name: 'Department', exact: true })
       .selectOption({ label: 'General Medicine · Open' });
+    await patient.reload();
+    await expect(
+      patient
+        .getByRole('combobox', { name: 'Department', exact: true })
+        .locator('option:checked'),
+    ).toHaveText('General Medicine · Open');
     await patient
       .getByRole('button', { name: 'Request token', exact: true })
       .click();

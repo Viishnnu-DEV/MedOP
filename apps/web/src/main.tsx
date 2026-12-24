@@ -119,7 +119,7 @@ function Site() {
       <Rail links={destinations} role={u.role} />
       <div className="work-content">
         {u.role === 'PATIENT' ? (
-          <Patient />
+          <Patient account={u.id} />
         ) : u.role === 'NURSE' ? (
           <Nurse />
         ) : u.role === 'AUDITOR' ? (
@@ -198,6 +198,7 @@ function Site() {
                   await api('/auth/logout', 'POST');
                   qc.clear();
                   sessionStorage.removeItem('pass');
+                  sessionStorage.removeItem('visitDraft');
                   localStorage.removeItem('browserAlerts');
                   go('/');
                 }}
