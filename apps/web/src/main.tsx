@@ -45,6 +45,7 @@ import { DeskTitle, Icon, type IconName } from './components/Visual';
 import { api, useRead, type User } from './api/client';
 import './style.css';
 import './components/ui/tokens.css';
+import './pages/public/landing.css';
 import { Theme, Gallery } from './components/ui';
 declare const __DESIGN__: boolean;
 function ScanLink() {
@@ -58,8 +59,17 @@ function Site() {
     qc = useQueryClient();
   const { hash, pathname } = useLocation();
   useEffect(() => {
-    if (pathname === '/desk' && ['#visit', '#history'].includes(hash))
+    if (
+      [
+        '#visit',
+        '#history',
+        '#visit-guide',
+        '#privacy',
+        '#visit-questions',
+      ].includes(hash)
+    )
       document.getElementById(hash.slice(1))?.scrollIntoView();
+    else if (!hash) window.scrollTo(0, 0);
   }, [hash, pathname, u]);
   const destinations: { id: string; label: string; icon: IconName }[] =
     u?.role === 'PATIENT'
@@ -130,15 +140,37 @@ function Site() {
     );
   return (
     <>
+      <a className="skip" href="#content">
+        {tr('Skip to content')}
+      </a>
       <header>
         <Link className="brand" to="/">
           <span className="brand-glyph">
-            <Icon name="links" />
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M12 2h12v10h10v12H24v10H12V24H2V12h10Z"
+              />
+              <path
+                d="M4 18h9l3-6 4 12 3-6h9"
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="2.4"
+                strokeLinejoin="round"
+              />
+            </svg>
           </span>
           <strong>MediChain</strong>
           <span className="brand-op">OP</span>
         </Link>
-        <nav>
+        {pathname === '/' && (
+          <nav className="jump" aria-label="Explore">
+            <a href="#visit-guide">{tr('How it works')}</a>
+            <a href="#privacy">{tr('Privacy')}</a>
+            <a href="#visit-questions">{tr('FAQs')}</a>
+          </nav>
+        )}
+        <nav aria-label="Account">
           <Language />
           <Theme />
           {u ? (
@@ -164,13 +196,16 @@ function Site() {
               </button>
             </>
           ) : (
-            <Link className="nav-pill" to="/login">
-              {tr('Sign in')}
+            <Link
+              className="nav-pill"
+              to={pathname === '/login' ? '/register' : '/login'}
+            >
+              {tr(pathname === '/login' ? 'Create account' : 'Sign in')}
             </Link>
           )}
         </nav>
       </header>
-      <main>
+      <main id="content" tabIndex={-1}>
         {u?.role === 'PATIENT' && <Inbox />}
         <Suspense fallback={<Info pending />}>
           <Routes>

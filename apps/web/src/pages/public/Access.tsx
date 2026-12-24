@@ -125,13 +125,16 @@ export function Access({ register = false }: { register?: boolean }) {
             autoComplete={register ? 'new-password' : 'current-password'}
           />
           {!register && (
-            <Field
-              label="Authenticator code (if enabled)"
-              name="code"
-              required={false}
-              maxLength={6}
-              autoComplete="one-time-code"
-            />
+            <details>
+              <summary>{tr('Use an authenticator code')}</summary>
+              <Field
+                label="Authenticator code (if enabled)"
+                name="code"
+                required={false}
+                maxLength={6}
+                autoComplete="one-time-code"
+              />
+            </details>
           )}
           <button disabled={login.isPending}>
             {login.isPending
@@ -143,9 +146,9 @@ export function Access({ register = false }: { register?: boolean }) {
           <Info error={login.error} />
         </form>
         <p>
-          {register ? 'Already registered?' : 'New patient?'}{' '}
+          {tr(register ? 'Already registered?' : 'New patient?')}{' '}
           <Link to={register ? '/login' : '/register'}>
-            {register ? 'Sign in' : 'Create an account'}
+            {tr(register ? 'Sign in' : 'Create account')}
           </Link>
         </p>
       </section>

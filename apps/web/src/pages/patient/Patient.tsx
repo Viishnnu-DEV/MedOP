@@ -41,6 +41,10 @@ export function Patient() {
   const write = useWrite(),
     go = useNavigate();
   const [view, setView] = useState<(typeof historyViews)[number]>('All visits');
+  const today = new Date().toISOString().slice(0, 10);
+  const current = history.data?.filter(
+    (t) => activeStatus(t.status) && t.serviceDate === today,
+  );
   const visits = history.data?.filter(
     (t) =>
       view === 'All visits' || (view === 'Active') === activeStatus(t.status),
@@ -53,6 +57,20 @@ export function Patient() {
         detail="Choose where you’re going, then keep your token close."
         icon="ticket"
       />
+      {!!current?.length && (
+        <div className="current-visits" aria-live="polite">
+          {current.map((t) => (
+            <Link key={t.id} to={`/tokens/${t.id}`}>
+              <Icon name="ticket" />
+              <strong>{t.tokenNumber}</strong>
+              <StatusPill status={t.status} />
+              <span>
+                {tr('Open live queue')} <Icon name="arrow" />
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="patient-grid">
         <section id="visit">
           <p className="section-kicker">Check-in</p>

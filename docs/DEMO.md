@@ -2,7 +2,7 @@
 
 ## V2 walkthrough
 
-1. Advance the landing demo pass. Change theme or language and reload. `/design` is available in Vite development.
+1. Click **Demo token** to advance the sample. Use **How it works**, **Privacy** and **FAQs** to jump between sections. Change theme or language and reload. `/design` is available in Vite development.
 2. In reception choose Pediatrics. Open the display, optionally enable speech, then open the poster. Its QR leads to department selection after sign-in. As patient B add a synthetic dependent, select the profile and request a token. Watch the display and expand Notifications. Browser alerts require permission and an open app.
 3. Request **Running late** while first or second waiting. In reception search for the token, approve or reject, mark arrived and choose an operational phrase. Approval prevents calling the held head for ten minutes. Use General Medicine for the immediate consultation demo below.
 4. In General Medicine pause calls as the doctor, select a delay announcement, then resume. Use N/S/C with one matching visible action outside form fields. On a newly issued pass disconnect and reload the same tab to see the offline QR; reconnect and reload before continuing.

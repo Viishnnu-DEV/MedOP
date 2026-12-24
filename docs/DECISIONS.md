@@ -1,5 +1,7 @@
 # Decisions
 
+- Show today's active tickets above the request form, using the existing owner-scoped history and UTC service date. Keep the complete history below. Use a local SVG campus and interactive sample token on the landing page; load the 3D chain in the privacy section where its purpose is explained. Keep optional authenticator input behind a native keyboard-accessible disclosure.
+
 - Use a per-tab session snapshot rather than persistent browser storage for offline QR data. This prioritizes privacy on shared devices over recovery after closing a tab. The offline page is read-only; receipt and API responses never enter the offline cache.
 - Use native SVG, CSS, meters and system font stacks to limit downloads. Keep the heavier 3D scene, scanner and chart modules split. Screenshots use isolated fixture data with QR images blurred; Playwright checks layout widths and axe checks rendered styles. These are regression checks, not a conformance certification.
 

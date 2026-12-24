@@ -2,6 +2,8 @@
 
 **A Privacy-Conscious, Blockchain-Verified Outpatient Token and Queue Management System.**
 
+**[Read the complete project guide](PROJECT_GUIDE.md)** — setup, role walkthroughs, screens, architecture, database, API, audit verification, tests and troubleshooting.
+
 Patients request a digital outpatient token and follow their queue. Staff manage consultations. Auditors can independently check a queue event against a Merkle root recorded by a small Solidity contract. PostgreSQL is the operational source of truth; blockchain adds auditability, not speed.
 
 ## Local demo
@@ -29,7 +31,7 @@ No public deployment is claimed. Testnet history and RPC availability depend on 
 
 ### Checks
 
-Run `npm run ci` with Docker running. For local mobile Lighthouse results build the web workspace, then run `npm test -w @medichain/web` with `OP_MEASURE=1` in a separate shell. This replaces the smoke suite for that invocation with production preview measurements against a disposable schema. The test browser uses a fresh temporary profile. Do not run these suites concurrently.
+Run `npm run ci` with Docker running. Stop the dev server first to release the Prisma driver on Windows. For local mobile Lighthouse results build the web workspace, then run `npm test -w @medichain/web` with `OP_MEASURE=1` in a separate shell. This replaces the smoke suite for that invocation with production preview measurements against a disposable schema. The test browser uses a fresh temporary profile. Do not run these suites concurrently.
 
 | Command | Purpose |
 |---|---|

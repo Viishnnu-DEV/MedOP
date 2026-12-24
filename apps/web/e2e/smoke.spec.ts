@@ -5,8 +5,19 @@ test('public introduction, gallery and remembered preferences', async ({
   page,
 }) => {
   await page.goto('/');
+  await expect(page.locator('#content')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#content')).toBeFocused();
+  await page.getByRole('link', { name: 'FAQs' }).click();
+  await page.getByText('Where do I find my token?').click();
+  await expect(page.getByText(/^Sign in and open My desk/)).toBeVisible();
   await page.getByRole('button', { name: 'Explore in 3D' }).click();
   await page.getByTitle('Advance demo token').click();
+  await expect(page.getByTitle('Advance demo token')).toContainText(
+    'You are next',
+  );
+  await page.evaluate(() => window.scrollTo(0, 0));
   await quality(page, 'landing');
   await page.goto('/design');
   await page.getByRole('button', { name: 'Open modal' }).click();
@@ -49,6 +60,10 @@ test('new patient can register, sign out and sign back in with a masked password
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/login');
+  await page.getByText('Use an authenticator code').click();
+  await expect(
+    page.getByLabel('Authenticator code (if enabled)'),
+  ).toBeVisible();
   await page.getByLabel('Email or phone').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(secret);
   await page.getByRole('button', { name: 'Show password' }).click();
@@ -95,6 +110,13 @@ test('patient to completed consultation to verified on-chain commitment', async 
       patient.getByRole('img', { name: 'Scannable reference for this token' }),
     ).toBeVisible();
     await quality(patient, 'ticket');
+    await patient.getByRole('link', { name: 'Back to desk' }).click();
+    await patient
+      .getByRole('link', { name: /GM-014.*Open live queue/ })
+      .click();
+    await expect(
+      patient.getByAltText('Scannable reference for this token'),
+    ).toBeVisible();
     await patient.evaluate(() =>
       navigator.serviceWorker.ready.then(() => true),
     );

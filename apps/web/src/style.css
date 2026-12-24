@@ -1,6 +1,32 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+.current-visits a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .8rem;
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 1rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  text-decoration: none;
+}
+.current-visits strong {
+  font: 700 1.4rem var(--mono);
+}
+.current-visits a > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-left: auto;
+  font-weight: 650;
+  color: var(--accent);
+}
+.current-visits a:hover > span:last-child {
+  text-decoration: underline;
+}
 .language {
   width: auto;
   max-width: 9rem;
