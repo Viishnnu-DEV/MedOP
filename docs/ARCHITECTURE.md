@@ -6,7 +6,9 @@
 
 `requireConsent` resolves an active token for today, verifies ownership or hospital and assignment, and checks the purpose against current decisions. Staff additionally require care-team access. Text extraction also requires storage. Protected operations must call the guard in their own transaction; the check endpoint is informational only. Queue events and token issuance do not depend on optional grants.
 
-`nurse_assignments` is distinct from doctor assignments. Nurses poll an assigned department's number-only queue every ten seconds. They have no standard staff token detail, report, modification, admin or audit privileges.
+`nurse_assignments` is distinct from doctor assignments. Nurses receive authorized refresh hints and poll an assigned department's number-only queue every ten seconds. They have no standard staff token detail, report, modification, admin or audit privileges.
+
+The worker reserves pending encrypted decisions under a PostgreSQL transaction advisory lock. It selects one hospital at a time, writes immutable proofs separately and submits the batch through the existing retry path. `POST /api/consents/verify` accepts hospital, profile and revision; the patient ID comes from authentication. Verification checks the stored envelope, recomputes the proof and reads the configured contract. Queue audit views and counters cover queue batches only.
 
 ## V2 extensions
 

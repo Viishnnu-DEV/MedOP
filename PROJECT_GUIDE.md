@@ -8,7 +8,7 @@ This is a **synthetic-data proof of concept**. Use invented details only. It doe
 
 ## Contents
 
-**Phase 1 addition:** [Consent and nurse workspace guide](docs/PHASE1.md). Synthetic only. Existing token numbering, FIFO, public receipts and v1 verification continue independently of optional permissions.
+**Queue and consent release:** [Updated walkthrough](docs/DEMO.md) · [Original permission model](docs/PHASE1.md). Synthetic only. Existing token numbering, FIFO, public receipts and v1 verification continue independently of optional permissions.
 
 1. [Install and start](#1-install-and-start)
 2. [Complete a visit](#2-complete-a-visit)
@@ -125,7 +125,7 @@ View the updated landing page: [Light theme](docs/screens/landing-light.png) · 
 | `/receipt/:id` | Public audit receipt accessed by bearer link |
 | `/design` | Development-only UI component gallery |
 
-Use **Tab** to reach the skip link and **Enter** to move to main content. Native buttons and disclosures work with the keyboard. On staff desks, **Ctrl/Cmd+K** opens section search and **Escape** dismisses it. Patients have mobile shortcuts for visits, history and profile. Theme follows the device until explicitly changed. English, Tamil and Hindi preferences persist in the browser; untranslated text falls back to English.
+Use **Tab** to reach the skip link and **Enter** to move to main content. Native buttons and disclosures work with the keyboard. On staff desks, **Ctrl/Cmd+K** opens section search and **Escape** dismisses it. Patients have mobile shortcuts for visits, history and profile. Theme follows the device until explicitly changed. English, Tamil, Hindi, Malayalam and Telugu preferences persist in the browser; untranslated text falls back to English.
 
 The install option depends on browser support. The service worker caches generic offline HTML. After opening a live pass, disconnect and reload the **same tab** to see its saved snapshot. It is not a current queue reading. Reconnect and reload before making changes. Closing a tab, replacing a pass or signing out may remove access to the saved QR.
 
@@ -197,7 +197,7 @@ Completed and cancelled are terminal. Correction, cancellation, requeue and no-s
 1. Canonical event fields are `v`, `eventId`, `eventType`, `tokenRef`, `deptRef`, `oldStatus`, `newStatus`, `occurredAt`, in that order. The references are random. UTC time includes milliseconds. UTF-8 canonical JSON is hashed with Keccak-256.
 2. A database trigger protects event content. Only anchoring bookkeeping can change. The worker reserves pending events in deterministic order, keeping each batch within one hospital.
 3. The worker builds a Merkle tree from event hashes. Each pair is sorted before hashing. An unpaired node moves up unchanged. Each event gets a leaf index and sibling proof.
-4. The backend sends a random batch ID and root to `OPQueueAudit.anchorBatch`. The owner-only contract rejects duplicate IDs and zero values. `getAnchor` returns root, timestamp and submitting address. An unknown ID returns zero values.
+4. The backend sends a random batch ID and root to `OPQueueAudit.anchorBatch`. Only `ANCHORER_ROLE` can submit. The registry rejects duplicate IDs and zero values. `getAnchor` returns root, timestamp and submitting address. An unknown ID returns zero values.
 5. After the configured confirmation depth, an anchor becomes `CONFIRMED` and events become `ANCHORED`. A failed RPC leaves operational visits intact. Recovery uses retry delays and checks the existing anchor before resubmission.
 6. Verification recalculates the event hash, checks the stored hash, rebuilds the root from the proof and compares it to the contract. A verified commitment establishes consistency with that recorded batch, not the truth of the underlying action.
 
@@ -221,6 +221,7 @@ All routes below are relative to `/api`. JSON writes require `Content-Type: appl
 | `GET /me/departments`, `POST /patients/lookup` | Assigned staff departments and reception lookup |
 | `GET /me/tokens`, `/me/notifications` | Patient ticket history and notices |
 | `GET /consents`, `POST /consents`, `POST /consents/check` | Private decision history, change and server authorization check |
+| `POST /consents/verify` | Patient-only verification of a revision against a separate consent batch |
 | `GET /nurse/queue/:id` | Nurse-only active numbers for an assigned department |
 | `GET`, `POST /me/dependents` | Read or create owned aliases |
 | `POST /tokens`, `GET /tokens/:id` | Issue and retrieve a scoped ticket |
@@ -310,7 +311,7 @@ For Lighthouse, build the web app first, then run `npm test -w @medichain/web` w
 
 ### Local verification snapshot — 24 December 2026
 
-On Windows with Node 22.20.0 and Chrome, `npm run ci` passed lint, type checking, 16 API tests, four Playwright flows, five contract tests and one shared test. The production web build passed. The nine sampled screens passed the configured overflow and axe checks in light and dark themes. The repository targets Node 20.x; this run did not separately validate that runtime.
+On Windows with Node 22.20.0, `npm run ci` passed lint, type checking, 21 API tests, four Playwright flows, six contract tests and one shared test. The production web build passed. Twelve sampled screen states passed the configured overflow and axe checks in light and dark themes. The repository targets Node 20.x; this run did not separately validate that runtime.
 
 | Mobile Lighthouse production preview | Performance | Accessibility |
 |---|---:|---:|

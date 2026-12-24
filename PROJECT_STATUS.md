@@ -1,8 +1,16 @@
 # MediChain OP — project status and handover
 
-**V2 handover: 13 December 2026 · Local proof of concept · Synthetic data only**
+**24 December 2026 · Local proof of concept · Synthetic data only**
 
-## Current delivery
+Patient permissions, assigned nurse access, same-tab drafts, five language choices with English fallback, hospital-specific reception lookup, separate v2 consent commitments, receipt timeline and paired wait analytics are implemented. See the [demo](docs/DEMO.md), [screens](docs/screens/README.md) and [deployment notes](README.md#persistent-testnet-configuration).
+
+`npm run ci` passed on Windows with Node 22.20.0: lint, strict type checking, 21 API tests, four Playwright flows, six contract tests and one shared test. The production web build passed. Twelve screen states were captured in both themes; the configured checks covered widths 320, 390, 768, 1280 and 1440 and axe at 1440. No new Lighthouse measurement. Node 20.x remains the repository target.
+
+Hardhat exercised real registry writes and reads. Chain outage tests use a test adapter. External notification delivery remains mocked. No public deployment, clinical intake, screening, document handling, OCR, patient wallet signatures or health identity integrations. Initial install reported 59 dependency findings including two critical; remediation and independent security, legal and contract reviews remain outstanding.
+
+## Historical handover · 13 December 2026
+
+### Earlier delivery
 
 The original redesign and atomic registration fixes were preserved in `a748066`. Scope `78ba1f5`, API `996f9dd`, browser integration `1ee5623`, UI primitives `6759909`, FIFO hardening `ad286b3` and the redesigned screens `61fef8b` precede the final polish. The older sections below describe the December 9 MVP snapshot.
 

@@ -123,6 +123,13 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
               : await tx.user.findFirst({
                   where: {
                     id: input.patientId ?? actor.id,
+                    ...(actor.role === 'RECEPTIONIST'
+                      ? {
+                          patientNumbers: {
+                            some: { hospitalId: d.hospitalId },
+                          },
+                        }
+                      : {}),
                     role: 'PATIENT',
                     isActive: true,
                   },

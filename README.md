@@ -6,11 +6,13 @@
 
 Patients request a digital outpatient token and follow their queue. Staff manage consultations. Auditors can independently check a queue event against a Merkle root recorded by a small Solidity contract. PostgreSQL is the operational source of truth; blockchain adds auditability, not speed.
 
-## MEDRECALL integration · Phase 1
+## MEDRECALL integration · queue and consent
 
 **Demo data only.** Patients can manage separate questionnaire, care-team, document storage and text extraction permissions before requesting a token. Decisions are scoped to the hospital and selected profile. The API enforces withdrawal immediately, independently of blockchain availability. The nurse desk shows today's active numbers and arrival status in assigned departments only.
 
-The current release records encrypted consent choices, **not medical histories**. It does not run red-flag screening, escalate patients, accept documents or perform OCR. Private v2 decision hashes are stored off-chain; the existing on-chain verification remains for v1 queue events. See [Phase 1 handover](docs/PHASE1.md) for setup, permissions, screenshots and limits.
+Patients can verify each encrypted decision against its own batch of permission events. The blockchain stores only the random batch ID and root alongside submission metadata. Visit receipts show queue events only. See the [walkthrough](docs/DEMO.md) and [screenshots](docs/screens/).
+
+This queue prototype does not collect clinical histories, screen symptoms, prioritize patients, process documents, use OCR or connect to FHIR, ABHA or AYUSH services. Wallet sign-in and patient EIP-712 signatures are not implemented. Signing a batch is a backend operation, not a patient signature.
 
 ## Local demo
 
@@ -31,7 +33,11 @@ The [v2 walkthrough](docs/DEMO.md) covers profiles, notifications, holds, recept
 
 ### Persistent testnet configuration
 
-The local launcher intentionally accepts only loopback Postgres and Hardhat. For a separately managed deployment, provision PostgreSQL 16, run Prisma migrations with `DATABASE_URL`, and give the API a least-privilege `APP_DATABASE_URL`. Check current testnet support before deploying `OPQueueAudit` separately. Supply `CHAIN_RPC_URL`, `CHAIN_ID`, `CHAIN_NETWORK_NAME`, `AUDIT_CONTRACT_ADDRESS`, `ANCHOR_CONFIRMATIONS` and `ANCHOR_SIGNER_PRIVATE_KEY` to the backend. The signer must be the contract owner. Set `EXPLORER_URL` to an HTTPS explorer origin supporting `/tx/<hash>`. Verify network, owner, address and confirmation depth before enabling the worker. Keep a stable network and registry per database; switching them does not migrate existing proofs.
+The local launcher intentionally accepts only loopback Postgres and Hardhat. For a separate environment, provision PostgreSQL 16, migrate with `DATABASE_URL`, and give the API a restricted `APP_DATABASE_URL`.
+
+1. Check [Polygon network support](https://docs.polygon.technology/pos/reference/rpc-endpoints/) before deploying. For Amoy, inject `AMOY_RPC_URL` and `AMOY_DEPLOYER_KEY` into the deployment process only. `npm run chain:deploy:amoy` submits a real testnet transaction and prints `AUDIT_CONTRACT_ADDRESS` and `AUDIT_DEPLOYMENT_BLOCK`. Testnet tokens have no monetary value.
+2. Configure those outputs and `CHAIN_RPC_URL`, `CHAIN_ID=80002`, `CHAIN_NETWORK_NAME=polygon-amoy`, `ANCHOR_CONFIRMATIONS=2` and `EXPLORER_URL=https://amoy.polygonscan.com` for the API. Keep the registry and network stable per database. Existing proofs do not migrate when switching contracts.
+3. The deployer initially has `DEFAULT_ADMIN_ROLE` and `ANCHORER_ROLE`. Use `grantRole` to authorize a separate backend signer. Verify `hasRole` before enabling the worker and protect `ANCHOR_SIGNER_PRIVATE_KEY` in backend secret storage. Rotating the signer requires granting the replacement and revoking the old role. An older owner-only deployment still requires its original owner.
 
 No public deployment is claimed. Testnet history and RPC availability depend on the provider. Before real use, review signer custody, multisig ownership, recovery, contract security, notification consent, access controls, database permissions and retention.
 

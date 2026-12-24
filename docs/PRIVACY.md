@@ -1,8 +1,10 @@
 # Data boundaries and retention
 
-## Phase 1 consent
+## Consent and local identifiers
 
-Purpose, grant/withdrawal and policy version are encrypted using AES-256-GCM with a fresh 96-bit nonce and a separate backend key. The account, hospital, optional dependent, revision and timestamp remain relational metadata and are authenticated as associated data. A v2 hash commits to the randomized envelope and time. None of these records is sent to public receipts, QR codes, socket payloads or the blockchain in Phase 1.
+Purpose, grant/withdrawal and policy version are encrypted using AES-256-GCM with a fresh 96-bit nonce and a separate backend key. The account, hospital, optional dependent, revision and timestamp remain relational metadata and are authenticated as associated data. A v2 hash commits to the randomized envelope and time. Only the batch root and random batch ID are submitted. For a one-event batch the root equals the envelope digest. Transaction timing, signer and batch membership can allow correlation. Following an explorer link discloses the transaction lookup to that provider.
+
+Hospital lookup numbers are private off-chain identifiers for self visits. The same-tab visit draft stores account, hospital, department and optional dependent IDs in session storage. It is ignored on a different UTC day or account and cleared on successful issuance, reset or sign-out.
 
 Permission history is visible only to its owner. Withdrawal denies subsequent authorization after commit; it does not erase earlier decisions. A browser must be online to change consent. Do not treat a cached display or prior permission check as authorization. Include encrypted histories and key recovery in any retention design. A key change requires a planned migration; the prototype does not rotate keys automatically.
 

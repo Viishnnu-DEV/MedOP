@@ -76,6 +76,11 @@ async function seed() {
           hospitalId: role === 'PATIENT' ? null : hospitalId,
         },
       });
+      if (role === 'PATIENT' && user.role === 'PATIENT')
+        await tx.hospitalPatient.createMany({
+          data: [{ hospitalId, patientId: user.id }],
+          skipDuplicates: true,
+        });
       if (role === 'DOCTOR' && user.role === 'DOCTOR')
         await tx.doctorAssignment.upsert({
           where: { userId_departmentId: { userId: user.id, departmentId } },
@@ -92,6 +97,10 @@ async function seed() {
         where: { email },
         update: {},
         create: { email, displayName: `Sample ${i}`, passwordHash },
+      });
+      await tx.hospitalPatient.createMany({
+        data: [{ hospitalId, patientId: user.id }],
+        skipDuplicates: true,
       });
       if (await tx.opToken.count({ where: { patientId: user.id } })) continue;
       const date = new Date(+serviceDate - (1 + (i % 3)) * 86400000);

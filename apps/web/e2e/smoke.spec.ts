@@ -237,11 +237,14 @@ test('patient to completed consultation to verified on-chain commitment', async 
     await quality(patient, 'receipt');
     await login(admin, 'admin');
     await expect(admin.getByText('Hourly load · UTC')).toBeVisible();
+    await expect(admin.getByText('Mean wait to first call')).toBeVisible();
     await quality(admin, 'analytics');
     await admin.getByRole('button', { name: 'Run anchoring now' }).click();
     await expect(admin.getByText('CONFIRMED', { exact: true })).toBeVisible({
       timeout: 20000,
     });
+    await patient.getByRole('button', { name: 'Refresh proofs' }).click();
+    await expect(patient.getByText('4 of 4 events verified')).toBeVisible();
     await patient.goto('/permissions');
     await expect(
       patient.getByRole('button', { name: 'Verify record' }),

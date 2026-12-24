@@ -5,6 +5,9 @@ type Row = {
   hour: number;
   load: number;
   wait: number | null;
+  called: number;
+  paired: number;
+  observed: number | null;
   predicted: number | null;
   error: number | null;
   rating: number | null;
@@ -19,12 +22,39 @@ export function Insights() {
     rows.reduce((total, r) => total + (!day || r.day === day ? r[key] : 0), 0);
   const busiest = [...days].sort((a, b) => sum('load', b) - sum('load', a))[0];
   const rating = rows.reduce((n, r) => n + (r.rating ?? 0) * r.responses, 0);
+  const calls = rows.reduce((n, r) => n + r.called, 0);
+  const pairs = rows.reduce((n, r) => n + r.paired, 0);
+  const average = (key: 'wait' | 'error') => {
+    const weight = key === 'wait' ? 'called' : 'paired';
+    const count = key === 'wait' ? calls : pairs;
+    return count
+      ? `${(rows.reduce((n, r) => n + (r[key] ?? 0) * r[weight], 0) / count).toFixed(1)} min`
+      : 'No samples';
+  };
+  const scale = Math.max(
+    1,
+    ...rows.map((r) =>
+      Math.max(r.observed ?? 0, r.predicted ?? 0, r.error ?? 0),
+    ),
+  );
   return (
     <section id="insights">
       <h2>Queue patterns · 30 days</h2>
       <Info error={q.error} pending={q.isPending} />
       {busiest ? (
         <>
+          <div className="metric-grid">
+            <div className="metric">
+              <span>Mean wait to first call</span>
+              <strong>{average('wait')}</strong>
+              <small>{calls} called visits</small>
+            </div>
+            <div className="metric">
+              <span>Mean absolute error</span>
+              <strong>{average('error')}</strong>
+              <small>{pairs} calls with an estimate</small>
+            </div>
+          </div>
           <p>
             Busiest day: {busiest} · {sum('load', busiest)} visits
           </p>
@@ -60,38 +90,31 @@ export function Insights() {
             </div>
           ))}
           <h3>Estimated vs actual wait · minutes</h3>
+          <p>
+            Only visits with both an initial estimate and a first call are
+            compared. A dash means no paired samples.
+          </p>
           <div className="wait-grid">
             {rows.map((r) => (
               <article key={`${r.day}-${r.hour}`}>
                 <strong>
                   {r.day} · {r.hour}:00
                 </strong>{' '}
-                {(['predicted', 'wait', 'error'] as const).map((k) => (
+                <p>
+                  {r.paired} paired · {r.called} called
+                </p>
+                {(['predicted', 'observed', 'error'] as const).map((k) => (
                   <p key={k}>
                     {
                       {
                         predicted: 'Estimate',
-                        wait: 'Actual',
+                        observed: 'Actual',
                         error: 'Absolute error',
                       }[k]
                     }{' '}
                     {r[k]?.toFixed(1) ?? '—'}{' '}
                     {r[k] !== null && (
-                      <meter
-                        aria-label={k}
-                        min={0}
-                        max={Math.max(
-                          1,
-                          ...rows.map((x) =>
-                            Math.max(
-                              x.predicted ?? 0,
-                              x.wait ?? 0,
-                              x.error ?? 0,
-                            ),
-                          ),
-                        )}
-                        value={r[k]}
-                      />
+                      <meter aria-label={k} min={0} max={scale} value={r[k]} />
                     )}
                   </p>
                 ))}

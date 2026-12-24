@@ -278,3 +278,39 @@ html:not(:lang(en)) .bottom-nav a {
 .choice-history ol li:has(.VERIFIED) {
   border-color: var(--mint);
 }
+.receipt-trail {
+  list-style: none;
+  margin: 1.5rem 0.5rem;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.receipt-trail li {
+  position: relative;
+  padding: 0 0 1.6rem 1.4rem;
+  border-left: 2px solid var(--line);
+}
+.receipt-trail li::before {
+  content: '';
+  position: absolute;
+  top: 0.4rem;
+  left: -0.47rem;
+  width: 0.84rem;
+  height: 0.84rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.receipt-trail li.VERIFIED::before {
+  background: var(--mint);
+  box-shadow: 0 0 12px var(--mint);
+}
+.receipt-trail h2 {
+  font-size: clamp(1rem, 3vw, 1.35rem);
+  margin: 0 0 0.4rem;
+}
+.receipt-trail summary {
+  min-height: 44px;
+  padding-block: 0.7rem;
+}
+.receipt-trail code {
+  white-space: normal;
+}

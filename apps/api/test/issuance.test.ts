@@ -111,6 +111,25 @@ it('issues fifty sequential tokens through concurrent HTTP requests and enforces
     data: { patientId: users[0]!.id, hospitalId: other.id },
   });
   await lookup(foreign.number).expect(404);
+  await lookup('load-0@demo.test').expect(200);
+  const outside = await db.user.create({
+    data: {
+      email: 'outside@demo.test',
+      displayName: 'Fixture',
+      passwordHash: 'disabled',
+      patientNumbers: { create: { hospitalId: other.id } },
+    },
+  });
+  await lookup(outside.email!).expect(404);
+  await reception
+    .post('/api/tokens')
+    .set('X-MediChain-Request', '1')
+    .send({
+      hospitalId: d.hospitalId,
+      departmentId: d.id,
+      patientId: outside.id,
+    })
+    .expect(404);
   expect((await verify(token.reference).expect(200)).text).not.toContain(
     hospitalNumber,
   );

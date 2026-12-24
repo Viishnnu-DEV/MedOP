@@ -1,5 +1,7 @@
 # MEDRECALL Phase 1 · permissions and nurse access
 
+Historical snapshot. The [current demo](DEMO.md) adds private decision verification and realtime nurse refreshes.
+
 ## Run and review
 
 Start Docker, then `npm ci` and `npm run dev` from the repository root. Visit `http://localhost:5173`. The launcher applies migration `202612240001_consent` and adds the synthetic nurse on first seed. Use the local password in [DEMO.md](DEMO.md). No database reset is required.

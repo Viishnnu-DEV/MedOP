@@ -80,7 +80,7 @@ export function CheckIn({ patient }: { patient: boolean }) {
 }
 export function Receipt() {
   const { id } = useParams(),
-    [copied, setCopied] = useState(false);
+    [copyStatus, setCopyStatus] = useState('');
   const q = useRead<{
     tokenRef: string;
     events: {
@@ -101,27 +101,49 @@ export function Receipt() {
           <p>Anyone with this link can view these audit facts.</p>
           <button
             onClick={async () => {
-              await navigator.clipboard.writeText(location.href);
-              setCopied(true);
+              try {
+                await navigator.clipboard.writeText(location.href);
+                setCopyStatus('Link copied');
+              } catch {
+                setCopyStatus('Copy the address from your browser.');
+              }
             }}
           >
-            {copied ? 'Link copied' : 'Copy public link'}
+            Copy public link
           </button>
-          {q.data.events.map((e) => (
-            <article key={e.eventHash}>
-              <h2>{e.eventType}</h2>
-              <time>{e.createdAt}</time>
-              <p>
-                <code>{e.eventHash}</code>
-              </p>
-              <p>Proof: {e.proofValid ? 'valid' : 'not verified'}</p>
-              <strong>
-                {e.verdict === 'MISMATCH'
-                  ? 'Flagged for investigation'
-                  : e.verdict}
-              </strong>
-            </article>
-          ))}
+          <button
+            className="secondary"
+            disabled={q.isFetching}
+            onClick={() => void q.refetch()}
+          >
+            Refresh proofs
+          </button>
+          <p role="status">
+            {copyStatus}{' '}
+            {q.isFetching
+              ? 'Checking proofs…'
+              : `${q.data.events.filter((e) => e.verdict === 'VERIFIED').length} of ${q.data.events.length} events verified`}
+          </p>
+          <ol className="receipt-trail" aria-label="Queue event timeline">
+            {q.data.events.map((e) => (
+              <li key={e.eventHash} className={e.verdict}>
+                <h2>{e.eventType}</h2>
+                <time dateTime={e.createdAt}>
+                  {new Date(e.createdAt).toLocaleString()} (local)
+                </time>
+                <details>
+                  <summary>Event hash</summary>
+                  <code>{e.eventHash}</code>
+                </details>
+                <p>Proof: {e.proofValid ? 'valid' : 'not verified'}</p>
+                <strong>
+                  {e.verdict === 'MISMATCH'
+                    ? 'Flagged for investigation'
+                    : e.verdict}
+                </strong>
+              </li>
+            ))}
+          </ol>
         </>
       )}
     </section>

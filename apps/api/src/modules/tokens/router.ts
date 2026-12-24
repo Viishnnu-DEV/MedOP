@@ -37,7 +37,12 @@ tokens.post(
                 },
               },
             }
-          : { OR: [{ email: identifier }, { phone: identifier }] }),
+          : {
+              patientNumbers: {
+                some: { hospitalId: res.locals.user.hospitalId },
+              },
+              OR: [{ email: identifier }, { phone: identifier }],
+            }),
       },
       select: { id: true },
     });

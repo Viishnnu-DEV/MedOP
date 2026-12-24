@@ -175,6 +175,17 @@ it('limits receipts to audit facts and accepts a single queue-only rating', asyn
     .set(admin)
     .expect(200);
   expect(rows.text).toContain('"rating":4');
+  expect(rows.body).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        called: 1,
+        paired: 1,
+        observed: 6,
+        predicted: 10,
+        error: 4,
+      }),
+    ]),
+  );
   expect(rows.text).not.toMatch(forbidden);
   await request(app).get('/api/chain/health').set(admin).expect(200);
 });

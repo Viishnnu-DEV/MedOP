@@ -1,6 +1,8 @@
 # Decisions
 
-- Phase 1 keeps consent separate from `queue_events`: decisions can precede token issuance, and public receipts project queue event types. An encrypted `ConsentRecord` is itself the append-only v2 event. Keep v1 serialization and batch verification byte-compatible. Chain submission for v2 is deferred to the Web3 phase.
+- Consent stays separate from `queue_events`: decisions can precede token issuance. An encrypted `ConsentRecord` is the append-only v2 event. Use hospital-specific, consent-only batches and immutable `consent_proofs` so public receipts and v1 serialization stay independent.
+- Calculate wait from issuance to first call, including any holds. Compare predicted and observed means only on paired samples. Weight totals by sample count rather than averaging hourly averages.
+- Assign a random hospital-specific lookup number on first self issuance, separate from FIFO numbering. Never copy this identifier into a receipt, QR or event.
 - Permissions start denied per hospital and owned profile. Serialize changes and authorization against the patient row, require the current revision, and allow withdrawal at inactive hospitals. Queue access stays independent of optional consent.
 - Nurses use explicit assignments and a minimal read-only projection. Generic staff access checks use allow-lists to avoid granting hospital-wide access to new roles. No automatic escalation or queue changes.
 

@@ -1,10 +1,17 @@
 # Demonstrate one outpatient visit
 
-## Phase 1: consent and nurse permissions
+## Consent and nurse permissions
 
 1. Sign in as `patient.a@demo.test`. Choose **Manage permissions** from the desk. Check the hospital and profile, allow **Visit questionnaire**, reload, then withdraw. Both decisions appear in the history. A second profile starts with its own choices.
 2. Request a General Medicine token. In a separate browser profile, sign in as `nurse.gm@demo.test` with the same synthetic demo password. Confirm that the assigned read-only General Medicine queue shows the active token. Mark it arrived from reception and allow one polling interval.
 3. As admin open **Configuration → staff**, choose the demo nurse, select departments and save. Check the nurse's department selector after refresh. Restore General Medicine before repeating the demo.
+4. In the patient permission history select **Verify record**. A new decision can be pending. As admin choose **Run anchoring now**. Recheck both the grant and withdrawal as the patient. Both can verify even when access is currently denied. Check the [verified example](screens/verified-permissions-light.png).
+5. On a self ticket expand **Hospital ID for reception**. Reception can use that ID in the issuing hospital. The ID is not a queue number or proof of identity. Try **Waiting** and **Arrived** on the nurse desk. Filtering never changes who gets called.
+6. After completion open **Visit receipt**. Choose **Refresh proofs** after anchoring. The timeline lists queue events only. Admin analytics show wait to first call and the sample count behind each comparison. These synthetic observations do not measure a reduction in waiting time.
+
+On the patient desk, reload after choosing a department to resume in the same tab. **Start over** clears the draft. English, Hindi, Tamil, Malayalam and Telugu are available with English fallback.
+
+Reception can look up a returning patient by exact contact or hospital ID only in the linked hospital. A new account holder can establish that link by requesting their own token. Reception can register a new walk-in during issuance. The synthetic patient accounts are pre-linked to DemoCare.
 
 ## V2 walkthrough
 
