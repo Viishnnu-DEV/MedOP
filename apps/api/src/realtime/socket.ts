@@ -39,6 +39,22 @@ export function realtime(server: HttpServer) {
             select: { id: true },
           }))
         );
+      if (actor.role === 'NURSE')
+        return (
+          !!actor.hospitalId &&
+          !!(await db.nurseAssignment.findFirst({
+            where: {
+              userId: actor.id,
+              departmentId: value.departmentId,
+              department: {
+                hospitalId: actor.hospitalId,
+                isActive: true,
+                hospital: { isActive: true },
+              },
+            },
+            select: { departmentId: true },
+          }))
+        );
       return !!(await departmentFor(actor, value.departmentId));
     }
     socket.on('join', async (input) => {

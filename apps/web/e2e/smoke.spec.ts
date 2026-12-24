@@ -163,6 +163,10 @@ test('patient to completed consultation to verified on-chain commitment', async 
           .locator('option'),
       ).toHaveCount(1);
       await quality(nurse, 'nurse');
+      await nurse.getByRole('button', { name: 'Arrived', exact: true }).click();
+      await expect(nurse.getByText('No matching tokens.')).toBeVisible();
+      await nurse.getByRole('button', { name: 'Waiting', exact: true }).click();
+      await expect(nurse.getByText('GM-014', { exact: true })).toBeVisible();
     } finally {
       await nurse.close();
     }

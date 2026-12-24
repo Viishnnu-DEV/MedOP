@@ -352,6 +352,16 @@ export function Card() {
           </p>
 
           <p>{tr(qrNote)}</p>
+          {t.hospitalNumber && (
+            <details className="hospital-number">
+              <summary>Hospital ID for reception</summary>
+              <code>{t.hospitalNumber}</code>
+              <p>
+                Use only at {t.hospital}. This is separate from your queue
+                number.
+              </p>
+            </details>
+          )}
           <Aftercare t={t} />
           <p>
             {tr(

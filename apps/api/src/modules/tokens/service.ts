@@ -128,6 +128,10 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
                   },
                 });
           if (!patient) throw missing();
+          if (!input.dependentId)
+            await tx.$executeRaw`INSERT INTO hospital_patients(hospital_id,patient_id)
+              VALUES (${d.hospitalId}::uuid,${patient.id}::uuid)
+              ON CONFLICT (hospital_id, patient_id) DO NOTHING`;
           await tx.$executeRaw`INSERT INTO department_counters (department_id,service_date,last_number) VALUES (${d.id}::uuid,${serviceDate}::date,0) ON CONFLICT DO NOTHING`;
           const [counter] = await tx.$queryRaw<
             { last_number: number }[]

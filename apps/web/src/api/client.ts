@@ -27,6 +27,7 @@ export type Dept = {
   avgConsultMinutes?: number;
 };
 export type Token = {
+  hospitalNumber?: string;
   arrived?: boolean;
   assistance?: boolean;
   note?: string;

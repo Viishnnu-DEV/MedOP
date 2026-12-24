@@ -28,7 +28,16 @@ tokens.post(
       where: {
         role: 'PATIENT',
         isActive: true,
-        OR: [{ email: identifier }, { phone: identifier }],
+        ...(/^op-[0-9a-f]{12}$/.test(identifier)
+          ? {
+              patientNumbers: {
+                some: {
+                  hospitalId: res.locals.user.hospitalId,
+                  number: identifier.toUpperCase(),
+                },
+              },
+            }
+          : { OR: [{ email: identifier }, { phone: identifier }] }),
       },
       select: { id: true },
     });
@@ -85,8 +94,21 @@ tokens.get(
       orderBy: { sequence: 'desc' },
       select: { tokenNumber: true },
     });
-    res.json({
+    const number =
+      res.locals.user.role === 'PATIENT' && !t.dependentId
+        ? await db.hospitalPatient.findUnique({
+            where: {
+              hospitalId_patientId: {
+                hospitalId: t.hospitalId,
+                patientId: t.patientId,
+              },
+            },
+            select: { number: true },
+          })
+        : null;
+    res.set('Cache-Control', 'private, no-store').json({
       ...summary(t),
+      hospitalNumber: number?.number,
       ...(await position(t)),
       hospital: t.department.hospital.name,
       department: t.department.name,

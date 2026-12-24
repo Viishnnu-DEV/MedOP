@@ -92,7 +92,28 @@ it('issues fifty sequential tokens through concurrent HTTP requests and enforces
       .post('/api/tokens/verify')
       .set('X-MediChain-Request', '1')
       .send({ reference });
-  await verify(token.reference).expect(200);
+  const {
+    body: { hospitalNumber },
+  } = await request(app).get(`/api/tokens/${token.id}`).set(hdr(0)).expect(200);
+  expect(hospitalNumber).toMatch(/^OP-[0-9A-F]{12}$/);
+  const lookup = (identifier: string) =>
+    reception
+      .post('/api/patients/lookup')
+      .set('X-MediChain-Request', '1')
+      .send({ identifier });
+  expect((await lookup(hospitalNumber.toLowerCase()).expect(200)).body).toEqual(
+    { id: users[0]!.id },
+  );
+  const other = await db.hospital.create({
+    data: { name: 'Another facility', address: 'Fixture' },
+  });
+  const foreign = await db.hospitalPatient.create({
+    data: { patientId: users[0]!.id, hospitalId: other.id },
+  });
+  await lookup(foreign.number).expect(404);
+  expect((await verify(token.reference).expect(200)).text).not.toContain(
+    hospitalNumber,
+  );
   const rotated = await request(app)
     .post(`/api/tokens/${token.id}/qr/regenerate`)
     .set(hdr(0))

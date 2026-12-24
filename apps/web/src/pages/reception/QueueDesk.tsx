@@ -17,10 +17,12 @@ const queueViews = ['All', 'Waiting', 'In progress', 'Closed'] as const;
 export function QueueDesk({ user }: { user: User }) {
   const departments = useRead<Dept[]>('/me/departments', true, true),
     [search, find] = useState(''),
-    [dept, setDept] = useState(''),
+    [chosen, setDept] = useState<string>(),
     [walk, setWalk] = useState(false),
     [issueError, setIssueError] = useState(''),
     [issued, setIssued] = useState<Token>();
+  const dept =
+    chosen ?? (departments.data?.length === 1 ? departments.data[0]!.id : '');
   const q = useRead<Token[]>(`/departments/${dept}/queue`, !!dept, true),
     report = useRead<{ total: number; counts: Record<string, number> }>(
       `/departments/${dept}/report`,
@@ -41,6 +43,9 @@ export function QueueDesk({ user }: { user: User }) {
   );
   useLive(undefined, dept);
   const d = departments.data?.find((item) => item.id === dept);
+  const visible = rows?.filter((t) =>
+    t.tokenNumber.includes(search.trim().toUpperCase()),
+  );
   return (
     <>
       <div id="operations">
@@ -58,6 +63,9 @@ export function QueueDesk({ user }: { user: User }) {
           onChange={(e) => {
             setDept(e.target.value);
             setView('All');
+            find('');
+            setIssued(undefined);
+            setIssueError('');
           }}
         >
           <option value="">Select department</option>
@@ -69,6 +77,9 @@ export function QueueDesk({ user }: { user: User }) {
         </select>
       </label>
       <Info pending={departments.isPending} error={departments.error} />
+      {departments.data?.length === 0 && (
+        <EmptyState kind="queue">No active departments assigned.</EmptyState>
+      )}
       {dept && d && (
         <>
           <Controls key={dept} d={d} user={user} rows={q.data} />
@@ -114,7 +125,7 @@ export function QueueDesk({ user }: { user: User }) {
                     );
                   } catch {
                     setIssueError(
-                      'Patient lookup failed. Check the exact contact details.',
+                      'Patient lookup failed. Check the hospital ID or exact contact details.',
                     );
                   }
                 }}
@@ -132,13 +143,13 @@ export function QueueDesk({ user }: { user: User }) {
                 ) : (
                   <Field
                     name="identifier"
-                    label="Exact patient email or phone"
+                    label="Hospital ID, exact email or phone"
                   />
                 )}
                 <button disabled={write.isPending}>Issue token</button>
               </form>
               {issueError && <p role="alert">{issueError}</p>}
-              {issued && (
+              {issued?.departmentId === dept && (
                 <>
                   <strong>{issued.tokenNumber}</strong>
                   <img src={issued.qrImage} alt="Issued token QR" />
@@ -164,9 +175,22 @@ export function QueueDesk({ user }: { user: User }) {
             {doctor && (
               <button
                 data-key="n"
-                disabled={write.isPending || d.paused}
+                disabled={
+                  write.isPending ||
+                  d.paused ||
+                  !q.data?.some((t) => t.status === 'WAITING') ||
+                  !!q.error
+                }
                 onClick={() =>
-                  write.mutate({ path: `/departments/${dept}/call-next` })
+                  write.mutate(
+                    { path: `/departments/${dept}/call-next` },
+                    {
+                      onSuccess: () => {
+                        setView('In progress');
+                        find('');
+                      },
+                    },
+                  )
                 }
               >
                 Call next
@@ -186,9 +210,6 @@ export function QueueDesk({ user }: { user: User }) {
               value={view}
               onChange={setView}
             />
-            {rows?.length === 0 && view !== 'All' && (
-              <p className="empty-panel">No matching tokens.</p>
-            )}
             <label>
               Find token
               <input
@@ -197,75 +218,84 @@ export function QueueDesk({ user }: { user: User }) {
                 onChange={(e) => find(e.target.value)}
               />
             </label>
-            {rows
-              ?.filter((t) =>
-                t.tokenNumber.includes(search.trim().toUpperCase()),
-              )
-              .map((t) => (
-                <article className="queue-row" key={t.id}>
-                  <h3>{t.tokenNumber}</h3>
-                  <StatusPill status={t.status} />
-                  {doctor &&
-                    ['CALLED', 'IN_CONSULTATION'].includes(t.status) && (
-                      <button
-                        data-key={t.status === 'CALLED' ? 's' : 'c'}
-                        disabled={write.isPending}
-                        onClick={() =>
+            {visible?.length === 0 && !!q.data?.length && (
+              <p role="status">
+                No matching tokens.{' '}
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    find('');
+                    setView('All');
+                  }}
+                >
+                  Show all
+                </button>
+              </p>
+            )}
+            {visible?.map((t) => (
+              <article className="queue-row" key={t.id}>
+                <h3>{t.tokenNumber}</h3>
+                <StatusPill status={t.status} />
+                {doctor && ['CALLED', 'IN_CONSULTATION'].includes(t.status) && (
+                  <button
+                    data-key={t.status === 'CALLED' ? 's' : 'c'}
+                    disabled={write.isPending}
+                    onClick={() =>
+                      write.mutate({
+                        path: `/tokens/${t.id}/status`,
+                        method: 'PATCH',
+                        data: {
+                          action:
+                            t.status === 'CALLED'
+                              ? 'IN_CONSULTATION'
+                              : 'COMPLETED',
+                        },
+                      })
+                    }
+                  >
+                    {t.status === 'CALLED'
+                      ? 'Start consultation'
+                      : 'Complete consultation'}
+                  </button>
+                )}
+                <Actions user={user} t={t} d={d} />
+                {user.role !== 'ADMIN' &&
+                  (t.status === 'CALLED' ||
+                    t.status === 'NO_SHOW' ||
+                    (t.status === 'WAITING' && user.role !== 'DOCTOR')) && (
+                    <details>
+                      <summary>Record correction or exception</summary>
+                      <form
+                        onSubmit={(e) =>
                           write.mutate({
                             path: `/tokens/${t.id}/status`,
                             method: 'PATCH',
-                            data: {
-                              action:
-                                t.status === 'CALLED'
-                                  ? 'IN_CONSULTATION'
-                                  : 'COMPLETED',
-                            },
+                            data: values(e),
                           })
                         }
                       >
-                        {t.status === 'CALLED'
-                          ? 'Start consultation'
-                          : 'Complete consultation'}
-                      </button>
-                    )}
-                  <Actions user={user} t={t} d={d} />
-                  {user.role !== 'ADMIN' &&
-                    (t.status === 'CALLED' ||
-                      t.status === 'NO_SHOW' ||
-                      (t.status === 'WAITING' && user.role !== 'DOCTOR')) && (
-                      <details>
-                        <summary>Record correction or exception</summary>
-                        <form
-                          onSubmit={(e) =>
-                            write.mutate({
-                              path: `/tokens/${t.id}/status`,
-                              method: 'PATCH',
-                              data: values(e),
-                            })
-                          }
-                        >
-                          <label>
-                            Action
-                            <select name="action">
-                              {(t.status === 'WAITING'
-                                ? ['CANCELLED']
-                                : t.status === 'CALLED'
-                                  ? ['NO_SHOW', 'WAITING']
-                                  : ['WAITING']
-                              ).map((s) => (
-                                <option key={s}>{s}</option>
-                              ))}
-                            </select>
-                          </label>
-                          <Field name="reason" label="Reason" />
-                          <button disabled={write.isPending}>
-                            Record change
-                          </button>
-                        </form>
-                      </details>
-                    )}
-                </article>
-              ))}
+                        <label>
+                          Action
+                          <select name="action">
+                            {(t.status === 'WAITING'
+                              ? ['CANCELLED']
+                              : t.status === 'CALLED'
+                                ? ['NO_SHOW', 'WAITING']
+                                : ['WAITING']
+                            ).map((s) => (
+                              <option key={s}>{s}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <Field name="reason" label="Reason" />
+                        <button disabled={write.isPending}>
+                          Record change
+                        </button>
+                      </form>
+                    </details>
+                  )}
+              </article>
+            ))}
           </section>
           <section>
             <h2>Daily report</h2>
