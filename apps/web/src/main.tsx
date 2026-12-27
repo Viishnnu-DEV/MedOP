@@ -47,6 +47,13 @@ import './style.css';
 import './components/ui/tokens.css';
 import './pages/public/landing.css';
 import './permissions.css';
+import './intake.css';
+const Intake = lazy(async () => ({
+  default: (await import('./pages/patient/Intake.js')).Intake,
+}));
+const Alerts = lazy(async () => ({
+  default: (await import('./pages/nurse/Alerts.js')).Alerts,
+}));
 const Permissions = lazy(async () => ({
   default: (await import('./pages/patient/Permissions.js')).Permissions,
 }));
@@ -118,6 +125,7 @@ function Site() {
     <div className="workbench">
       <Rail links={destinations} role={u.role} />
       <div className="work-content">
+        {(u.role === 'DOCTOR' || u.role === 'NURSE') && <Alerts key={u.id} />}
         {u.role === 'PATIENT' ? (
           <Patient account={u.id} />
         ) : u.role === 'NURSE' ? (
@@ -233,6 +241,16 @@ function Site() {
               element={<Access key="register" register />}
             />
             <Route path="/desk" element={desk} />
+            <Route
+              path="/intake/:id"
+              element={
+                u?.role === 'PATIENT' ? (
+                  <Intake key={u.id} />
+                ) : (
+                  <Navigate to="/desk" replace />
+                )
+              }
+            />
             <Route
               path="/permissions"
               element={

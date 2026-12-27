@@ -4,7 +4,7 @@ import {
   Stepper,
   Card as Ticket,
 } from '../../components/ui';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Profiles, Aftercare } from './Extras';
 import { tr } from '../../i18n';
 import { useState } from 'react';
@@ -40,7 +40,8 @@ export function Patient({ account }: { account: string }) {
   useEffect(() => {
     sessionStorage.removeItem('checkIn');
   }, []);
-  useEffect(() => {
+  // Commit the selection before a same-tab reload can interrupt a passive effect.
+  useLayoutEffect(() => {
     if (hospital || dependentId)
       sessionStorage.setItem(
         'visitDraft',
@@ -285,6 +286,11 @@ export function Card() {
         icon="ticket"
       />
       <Info pending={query.isPending} error={query.error} />
+      {t && activeStatus(t.status) && (
+        <Link className="permission-entry" to={`/intake/${t.id}`}>
+          {tr('Visit questionnaire')} →
+        </Link>
+      )}
       {t && (
         <Ticket className="digital-pass" data-called={t.status === 'CALLED'}>
           <div className="foil">

@@ -8,6 +8,47 @@ export const roles = [
   'AUDITOR',
 ] as const;
 export type Role = (typeof roles)[number];
+export const screeningQuestions = [
+  'Chest pain now?',
+  'Sudden face drooping?',
+  'Sudden arm weakness?',
+  'Sudden trouble speaking?',
+  'Severe difficulty breathing now?',
+] as const;
+export const intakeQuestions = [
+  ...screeningQuestions,
+  'Where is the discomfort?',
+  'How strong is the pain?',
+  'What brings you here today?',
+  'Any relevant history?',
+  'Which medicines do you take?',
+  'Any allergies?',
+] as const;
+export const bodyAreas = [
+  'Head',
+  'Chest',
+  'Abdomen',
+  'Arms',
+  'Legs',
+  'Other',
+  'None',
+] as const;
+export type IntakeProgress = {
+  step: number;
+  warning: boolean;
+  tokenNumber: string;
+};
+export type StaffAlert = {
+  id: string;
+  tokenNumber: string;
+  department: string;
+  question: string;
+  version: number;
+  raisedAt: string;
+  seconds: number;
+  reminders: number;
+  acknowledgedAt: string | null;
+};
 export const consentPurposes = [
   'INTAKE',
   'CARE_TEAM',

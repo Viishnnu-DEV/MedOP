@@ -4,7 +4,7 @@
 
 MediChain OP gives patients a digital place in a hospital outpatient queue. Reception staff issue and verify tickets, clinicians call patients, and auditors check the recorded history. PostgreSQL runs the queue. A blockchain commitment lets auditors check whether a recorded event matches an earlier batch. It does not make the queue faster.
 
-This is a **synthetic-data proof of concept**. Use invented details only. It does not diagnose, triage, store medical records, guarantee appointment times, or sell places in line. Patients do not need a wallet.
+This is a **synthetic-data proof of concept**. Use invented details only. Optional encrypted intake stores synthetic medical records. Five demo screening questions can alert assigned staff. The rules are not clinically approved and do not determine queue order, diagnoses or treatment. Patients do not need a wallet.
 
 ## Contents
 
@@ -65,7 +65,7 @@ All accounts below are synthetic. The local seed password is `Demo@12345`. Use s
 | `patient.b@demo.test` | Patient | Try a dependent in Pediatrics |
 | `reception@demo.test` | Receptionist | Search, verify QR and mark arrival |
 | `doctor.gm@demo.test` | Doctor | Call the next General Medicine token |
-| `nurse.gm@demo.test` | Nurse | View today's assigned active queue and arrival flags |
+| `nurse.gm@demo.test` | Nurse | View today's assigned active queue, arrival flags and permitted screening alerts; acknowledge alerts |
 | `manager@demo.test` | Queue manager | Configure a department and review reports |
 | `admin@demo.test` | Administrator | Review analytics and run anchoring |
 | `auditor@demo.test` | Auditor | Check event and batch proofs |
@@ -119,6 +119,7 @@ View the updated landing page: [Light theme](docs/screens/landing-light.png) · 
 | `/tokens/:id` | Patient pass, live queue, QR controls and after-visit actions |
 | `/profile` | Account, visit help and eligible authenticator settings |
 | `/permissions` | Patient decisions, profile and hospital selector, and private history |
+| `/intake/:id` | Optional questionnaire for an owned active token. Requires questionnaire and care-team grants. |
 | `/v/:ref` | Staff verification of an opaque QR reference |
 | `/check-in/:id` | Public department poster destination |
 | `/display/:id` | Public number-only queue, announcements, optional speech and full screen |
@@ -223,6 +224,8 @@ All routes below are relative to `/api`. JSON writes require `Content-Type: appl
 | `GET /consents`, `POST /consents`, `POST /consents/check` | Private decision history, change and server authorization check |
 | `POST /consents/verify` | Patient-only verification of a revision against a separate consent batch |
 | `GET /nurse/queue/:id` | Nurse-only active numbers for an assigned department |
+| `GET /intake/visits/:id`, `POST /intake/visits/:id` | Patient: resume or save the next step for today's visit |
+| `GET /intake/alerts`, `POST /intake/alerts/:id/acknowledge` | Assigned nurse or doctor: read permitted alerts or acknowledge one |
 | `GET`, `POST /me/dependents` | Read or create owned aliases |
 | `POST /tokens`, `GET /tokens/:id` | Issue and retrieve a scoped ticket |
 | `POST /tokens/:id/qr/regenerate`, `/tokens/verify` | Rotate and verify opaque reference |

@@ -19,6 +19,9 @@ async function storeBatch(
       batchId,
       batchRoot: root,
       eventCount: rows.length,
+      // First submission is immediately eligible even if PostgreSQL's clock
+      // runs ahead of the worker. Subsequent retries still use the lease/backoff.
+      retryAt: new Date(),
       network: chain.network,
       contractAddress: chain.address,
     },

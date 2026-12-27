@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 2 intake
+
+`GET /api/intake/visits/:id` returns a step count, token number and warning flag. `POST` accepts `{step,value}`. Both require today's active owned token and current INTAKE and CARE_TEAM grants in the same transaction. The patient lock serializes submissions and withdrawal. `(token_id,step)` is unique. Answer rows are insert-only. No draft answers are returned to the browser on resume.
+
+`GET /api/intake/alerts` filters by hospital, current assignment, active visit and both consents. The nurse and doctor desks poll every four seconds. A matching answer is itself the durable alert; `POST /api/intake/alerts/:id/acknowledge` checks current access and appends a single acknowledgement. The server derives elapsed time and reminder number from timestamps. Open consoles re-announce each new 90-second interval. A disconnected or throttled browser can miss reminders. No delivery guarantee, push service or automatic escalation. These private records are not queue transitions, public receipts or blockchain events.
+
 ## Phase 1 permissions
 
 `modules/consent` uses a patient row lock to serialize competing changes across a patient's profiles. The latest event per purpose in a hospital/profile scope determines access. The client submits the last observed revision; stale changes receive 409. SQL protects history from updates and deletions. The restricted runtime role has only SELECT and INSERT on `consent_records`.

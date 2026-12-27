@@ -1,5 +1,13 @@
 # Data boundaries and retention
 
+## Phase 2 synthetic clinical records
+
+Use only invented examples. Answers, matched rule, source and rule version are encrypted with AES-256-GCM and a new nonce per answer. Acknowledging staff identity is encrypted separately. HKDF derives a domain-specific key from `CONSENT_KEY`; access to that secret exposes both datasets. The database still reveals visit linkage, step, timestamps and acknowledgement linkage, which can reveal which question triggered an alert. Protect backups and database access accordingly. No clinical payload is sent to the chain, QR, public receipt, socket, or application log.
+
+Withdrawal blocks subsequent reads and writes, not information already displayed. Staff screens refresh on polling. The offline ticket does not contain answers. Demo data persists until the local database is reset; immutable history cannot be deleted by the runtime role. A real retention and erasure policy, independent keys and recovery plan are not implemented.
+
+Voice is optional. The browser or OS may transmit audio or question text to a speech provider. The app saves only submitted text, never recordings. Use typing or the local sample adapter to avoid external speech processing. Do not use real data.
+
 ## Consent and local identifiers
 
 Purpose, grant/withdrawal and policy version are encrypted using AES-256-GCM with a fresh 96-bit nonce and a separate backend key. The account, hospital, optional dependent, revision and timestamp remain relational metadata and are authenticated as associated data. A v2 hash commits to the randomized envelope and time. Only the batch root and random batch ID are submitted. For a one-event batch the root equals the envelope digest. Transaction timing, signer and batch membership can allow correlation. Following an explorer link discloses the transaction lookup to that provider.

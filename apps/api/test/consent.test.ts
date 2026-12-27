@@ -10,6 +10,105 @@ import { db } from '../src/db';
 import { auth } from '../src/modules/auth/service';
 import { consentHash, openDecision } from '../src/modules/consent/service';
 import { issue } from '../src/modules/tokens/service';
+import { evaluate, readAnswer, timing } from '../src/modules/intake/service';
+
+it.each(['CHEST', 'FAST_FACE', 'FAST_ARM', 'FAST_SPEECH', 'BREATH'])(
+  'checks %s only on explicit yes',
+  (rule) => {
+    const step = [
+      'CHEST',
+      'FAST_FACE',
+      'FAST_ARM',
+      'FAST_SPEECH',
+      'BREATH',
+    ].indexOf(rule);
+    expect(evaluate({ step, value: true })).toMatchObject({ version: 1, rule });
+    expect(evaluate({ step, value: false }).rule).toBeNull();
+    expect(() => evaluate({ step, value: 'yes' })).toThrow();
+  },
+);
+it('repeats at 90-second boundaries and stops on acknowledgement', () => {
+  const start = new Date(0);
+  expect(timing(start, null, 89999).reminders).toBe(0);
+  expect(timing(start, null, 90000).reminders).toBe(1);
+  expect(timing(start, null, 180000).reminders).toBe(2);
+  expect(timing(start, new Date(94000), 270000)).toEqual({
+    seconds: 94,
+    reminders: 0,
+  });
+});
+it('protects intake, resumes by step and only shares alerts under current consent', async () => {
+  const { user, headers: p } = await session('patient.b');
+  const nurse = (await session('nurse.gm')).headers,
+    doctor = (await session('doctor.gm')).headers;
+  const gm = await db.department.findFirstOrThrow({ where: { code: 'GM' } });
+  const dependent = await db.dependent.create({
+    data: { ownerId: user.id, alias: 'Synthetic' },
+  });
+  const scope = { hospitalId: gm.hospitalId, dependentId: dependent.id };
+  const token = await db.opToken.create({
+    data: {
+      ...scope,
+      patientId: user.id,
+      departmentId: gm.id,
+      tokenNumber: 'GM-002',
+      sequence: 2,
+      serviceDate: new Date(),
+      qrReferenceHash: randomUUID(),
+      qrExpiresAt: new Date(Date.now() + 86400000),
+    },
+  });
+  const url = `/api/intake/visits/${token.id}`;
+  const grant = (purpose: string, revision: number, granted = true) =>
+    request(app)
+      .post('/api/consents')
+      .set(p)
+      .send({ ...scope, purpose, revision, granted, policy: 1 })
+      .expect(201);
+  const post = (step: number, value: unknown) =>
+    request(app).post(url).set(p).send({ step, value });
+  const alerts = (headers: typeof p) =>
+    request(app).get('/api/intake/alerts').set(headers);
+  await post(0, true).expect(403);
+  await grant('INTAKE', 0);
+  await post(0, true).expect(403);
+  await grant('CARE_TEAM', 1);
+  await request(app)
+    .get(url)
+    .set((await session('patient.a')).headers)
+    .expect(404);
+  await post(1, true).expect(409);
+  await post(0, true).expect(201);
+  expect((await request(app).get(url).set(p)).body).toMatchObject({
+    warning: true,
+    step: 1,
+  });
+  for (let i = 1; i < 5; i++) await post(i, false).expect(201);
+  await post(5, 'Arms').expect(201);
+  await post(6, 11).expect(400);
+  await post(6, 0).expect(201);
+  await post(7, 'Private synthetic example').expect(201);
+  const rows = await db.intakeAnswer.findMany({ where: { tokenId: token.id } });
+  expect(JSON.stringify(rows)).not.toMatch(/CHEST|Private synthetic|Arms/);
+  expect(() => readAnswer({ ...rows[0]!, tokenId: randomUUID() })).toThrow();
+  await alerts((await session('reception')).headers).expect(403);
+  const feed = await alerts(nurse).expect(200);
+  expect(feed.text).not.toMatch(/patientId|Private synthetic|envelope|tokenId/);
+  expect(feed.body).toHaveLength(1);
+  const ack = `/api/intake/alerts/${feed.body[0].id}/acknowledge`;
+  await request(app).post(ack).set(p).expect(403);
+  await request(app).post(ack).set(nurse).expect(204);
+  await request(app).post(ack).set(doctor).expect(409);
+  expect((await alerts(doctor)).body[0].acknowledgedAt).toBeTruthy();
+  await grant('CARE_TEAM', 2, false);
+  await alerts(doctor).expect(200, []);
+  await post(8, 'none').expect(403);
+  await request(app).post(ack).set(nurse).expect(403);
+  await db.opToken.update({
+    where: { id: token.id },
+    data: { status: 'CANCELLED' },
+  });
+});
 
 async function session(alias: string) {
   const user = await db.user.findUniqueOrThrow({

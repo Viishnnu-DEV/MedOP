@@ -150,6 +150,7 @@ export async function requireConsent(
   actor: Actor,
   tokenId: string,
   purpose: ConsentPurpose,
+  requireTeam = false,
 ) {
   const staff = actor.role === 'NURSE' || actor.role === 'DOCTOR';
   if (actor.role !== 'PATIENT' && (!staff || !actor.hospitalId))
@@ -176,7 +177,7 @@ export async function requireConsent(
   const history = await decisions(tx, token);
   if (
     !allowed(history, purpose) ||
-    (staff && !allowed(history, 'CARE_TEAM')) ||
+    ((staff || requireTeam) && !allowed(history, 'CARE_TEAM')) ||
     (purpose === 'EXTRACTION' && !allowed(history, 'DOCUMENTS'))
   )
     throw forbidden();

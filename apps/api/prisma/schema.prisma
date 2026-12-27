@@ -210,7 +210,28 @@ model DepartmentCounter {
   @@map("department_counters")
 }
 
+model IntakeAnswer {
+  id String @id @default(uuid()) @db.Uuid
+  tokenId String @map("token_id") @db.Uuid
+  token OpToken @relation(fields:[tokenId],references:[id])
+  step Int
+  envelope String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  acknowledgement IntakeAcknowledgement?
+  @@unique([tokenId,step])
+  @@map("intake_answers")
+}
+
+model IntakeAcknowledgement {
+  answerId String @id @map("answer_id") @db.Uuid
+  answer IntakeAnswer @relation(fields:[answerId],references:[id])
+  envelope String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  @@map("intake_acknowledgements")
+}
+
 model OpToken {
+  intake IntakeAnswer[]
   dependentId String? @db.Uuid
   dependent Dependent? @relation(fields:[dependentId,patientId],references:[id,ownerId])
   hold String?

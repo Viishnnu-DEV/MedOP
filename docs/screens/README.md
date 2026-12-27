@@ -7,6 +7,8 @@ Synthetic Playwright fixtures, 1440px wide. The QR is blurred. Analytics and ver
 | Introduction | [Dark](landing-dark.png) | [Light](landing-light.png) |
 | Patient desk | [Dark](desk-dark.png) | [Light](desk-light.png) |
 | Patient permissions | [Dark](permissions-dark.png) | [Light](permissions-light.png) |
+| Intake and patient warning | [Dark](intake-dark.png) | [Light](intake-light.png) |
+| Staff screening alert | [Dark](staff-alert-dark.png) | [Light](staff-alert-light.png) |
 | Verified grant and withdrawal | [Dark](verified-permissions-dark.png) | [Light](verified-permissions-light.png) |
 | Nurse desk | [Dark](nurse-dark.png) | [Light](nurse-light.png) |
 | Digital pass | [Dark](ticket-dark.png) | [Light](ticket-light.png) |

@@ -12,7 +12,9 @@ Patients request a digital outpatient token and follow their queue. Staff manage
 
 Patients can verify each encrypted decision against its own batch of permission events. The blockchain stores only the random batch ID and root alongside submission metadata. Visit receipts show queue events only. See the [walkthrough](docs/DEMO.md) and [screenshots](docs/screens/).
 
-This queue prototype does not collect clinical histories, screen symptoms, prioritize patients, process documents, use OCR or connect to FHIR, ABHA or AYUSH services. Wallet sign-in and patient EIP-712 signatures are not implemented. Signing a batch is a backend operation, not a patient signature.
+**Phase 2 · Synthetic medical records and red-flag screening.** With questionnaire and care-team permission, open **Visit questionnaire** on an active ticket. Answer the five structured questions, choose a body area and pain score, then enter fictional history, medications and allergies. Saved steps resume from the server. Only explicit yes/no answers drive screening. Free text, speech transcripts and the body map are not screened. Assigned nurses and doctors can acknowledge alerts. **Demo rules, not clinically approved.** An open, connected staff console is required for reminders. No clinical advice or automatic queue change.
+
+Browser speech support varies and may use an external service. Use **Sample text** for the local mock or type synthetic answers. See [Phase 2 demo](docs/DEMO.md#phase-2--synthetic-intake). Vitals, escalation, clinical review, document processing, FHIR, ABHA, AYUSH, wallet login and doctor signatures are not yet implemented.
 
 ## Local demo
 

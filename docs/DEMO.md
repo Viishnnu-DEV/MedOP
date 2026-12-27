@@ -1,5 +1,14 @@
 # Demonstrate one outpatient visit
 
+## Phase 2 · Synthetic intake
+
+1. Use separate browser profiles for `patient.a@demo.test`, `nurse.gm@demo.test` and `doctor.gm@demo.test`. Use fictional inputs only.
+2. Under **Manage permissions**, choose DemoCare and Myself. Allow **Visit questionnaire** and **Care team access**. Request a General Medicine token. Open **Visit questionnaire** on the ticket.
+3. Select **Yes** on the chest pain question. Check the immediate warning: “Please tell hospital staff now. Do not wait for your token.” Reload to resume at the next saved step. Answer the other demo questions with **No**.
+4. Check both staff desks. Leave the alert open for 90 seconds to see a reminder on the next poll. Acknowledge once on the nurse desk. The doctor desk should display the response time too. No token moves.
+5. Select a body area on the diagram or list and choose a pain score. Use **Sample text** or type fictional answers. On supported browsers **Speak** invokes browser dictation; check the text before saving. No free-text screening. Change language between saved steps to test resumption.
+6. Withdraw care-team access while the token is active. Confirm the alert disappears on refresh and the questionnaire is blocked. The queue still works. Demo rules, not clinically approved.
+
 ## Consent and nurse permissions
 
 1. Sign in as `patient.a@demo.test`. Choose **Manage permissions** from the desk. Check the hospital and profile, allow **Visit questionnaire**, reload, then withdraw. Both decisions appear in the history. A second profile starts with its own choices.

@@ -324,3 +324,73 @@ test('dependent check-in, hold decision, reception arrival and public display', 
     await Promise.all([patient, staff, tv].map((p) => p.close()));
   }
 });
+test('optional intake resumes and an assigned nurse acknowledges the demo alert', async ({
+  browser,
+}) => {
+  const patient = await browser.newPage(),
+    nurse = await browser.newPage();
+  try {
+    await login(patient, 'patient.a');
+    await patient.getByRole('link', { name: 'Manage permissions' }).click();
+    for (const purpose of ['Visit questionnaire', 'Care team access']) {
+      await patient.getByRole('button', { name: `Allow: ${purpose}` }).click();
+      await expect(
+        patient.getByRole('button', { name: `Withdraw: ${purpose}` }),
+      ).toBeVisible();
+    }
+    await patient.getByRole('link', { name: /Back to desk/ }).click();
+    await patient
+      .getByRole('combobox', { name: 'Hospital', exact: true })
+      .selectOption({ label: 'DemoCare Hospital' });
+    await patient
+      .getByRole('combobox', { name: 'Department', exact: true })
+      .selectOption({ label: 'General Medicine · Open' });
+    await patient
+      .getByRole('button', { name: 'Request token', exact: true })
+      .click();
+    await patient.getByRole('link', { name: /Visit questionnaire/ }).click();
+    const click = (name: string) =>
+      patient.getByRole('button', { name, exact: true }).click();
+    await click('Yes');
+    await expect(
+      patient.getByText(/Please tell hospital staff now/),
+    ).toBeVisible();
+    await expect(patient.getByText('Sudden face drooping?')).toBeVisible();
+    await patient.reload();
+    await expect(patient.getByText('Sudden face drooping?')).toBeVisible();
+    for (const question of [
+      'Sudden arm weakness?',
+      'Sudden trouble speaking?',
+      'Severe difficulty breathing now?',
+      'Where is the discomfort?',
+    ]) {
+      await click('No');
+      await expect(patient.getByText(question)).toBeVisible();
+    }
+    await quality(patient, 'intake');
+    await click('2 Chest');
+    await click('Save and continue');
+    await click('4');
+    await click('Save and continue');
+    for (const question of [
+      'What brings you here today?',
+      'Any relevant history?',
+      'Which medicines do you take?',
+      'Any allergies?',
+    ]) {
+      await expect(patient.getByText(question)).toBeVisible();
+      await click('Sample text');
+      await click('Save and continue');
+    }
+    await expect(patient.getByText(/Answers saved/)).toBeVisible();
+    await login(nurse, 'nurse.gm');
+    await expect(nurse.getByText(/Chest pain now/)).toBeVisible();
+    await quality(nurse, 'staff-alert');
+    await nurse
+      .getByRole('button', { name: 'Acknowledge', exact: true })
+      .click();
+    await expect(nurse.getByText(/Response:/)).toBeVisible();
+  } finally {
+    await Promise.all([patient.close(), nurse.close()]);
+  }
+});

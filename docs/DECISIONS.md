@@ -1,5 +1,9 @@
 # Decisions
 
+- Phase 2 requires both questionnaire and care-team permission before screening so a patient cannot submit a warning that staff are forbidden to see at submission. Neither is required to queue. Revoking either hides the corresponding alerts. Each saved answer is final for this demo visit.
+- Screening v1 evaluates five explicit booleans only: chest pain, FAST face/arm/speech signs, and severe breathlessness. A positive answer is a separate alert. Input from speech, free text, body area and pain score never decides urgency. Preserve the exact rule and source in the encrypted record. Do not reinterpret old answers or change FIFO order.
+- Use server timestamps and repeat reminders on open staff consoles instead of sending clinical information over sockets. This is a demo, not a monitored emergency system. Staff queue escalation is a separate phase.
+
 - Consent stays separate from `queue_events`: decisions can precede token issuance. An encrypted `ConsentRecord` is the append-only v2 event. Use hospital-specific, consent-only batches and immutable `consent_proofs` so public receipts and v1 serialization stay independent.
 - Calculate wait from issuance to first call, including any holds. Compare predicted and observed means only on paired samples. Weight totals by sample count rather than averaging hourly averages.
 - Assign a random hospital-specific lookup number on first self issuance, separate from FIFO numbering. Never copy this identifier into a receipt, QR or event.

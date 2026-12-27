@@ -1,5 +1,13 @@
 # MediChain OP — project status and handover
 
+## 27 December 2026 · MEDRECALL Phase 2 review
+
+Optional synthetic intake and demo screening are implemented. [Walkthrough](docs/DEMO.md) · [Screens](docs/screens/README.md). Open staff desks poll for alerts. The sample dictation adapter is simulated; browser speech depends on device/provider and was not manually validated. No clinical approval. No queue escalation, vitals, clinical review, OCR, document proofs, wallet features or standards exports yet.
+
+Node 22.20.0 on Windows: final `npm run ci` passed lint, type checking, 28 API tests, five Playwright workflows, six contract tests and one shared test. Web build passed with existing bundler warnings. Two additional screens checked in both themes for overflow at five widths and axe at 1440px. No new Lighthouse run. During repeat runs we corrected first-submission scheduling across worker/database clocks and same-tab visit selection persistence on immediate reload.
+
+## Earlier release
+
 **24 December 2026 · Local proof of concept · Synthetic data only**
 
 Patient permissions, assigned nurse access, same-tab drafts, five language choices with English fallback, hospital-specific reception lookup, separate v2 consent commitments, receipt timeline and paired wait analytics are implemented. See the [demo](docs/DEMO.md), [screens](docs/screens/README.md) and [deployment notes](README.md#persistent-testnet-configuration).
