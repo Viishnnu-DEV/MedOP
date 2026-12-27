@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 3 staff workspaces
+
+`GET /api/visits/:departmentId/:number?date=YYYY-MM-DD` resolves an active token for today in the staff member's hospital. `POST` at the same URL accepts one revision-checked action (`vitals`, `move`, `verify`, `notes`). Both routes require today's UTC service date, department assignment and current questionnaire and care-team grants. Writes lock the token before the consent check. A nurse receives measurements and movement history, not the doctor's notes or full intake. Doctors can verify individual items and write notes only in consultation. The view folds encrypted, immutable visit entries over the original intake. Completion reuses the queue state machine; consent remains optional for the ordinary queue.
+
+Queue ordering uses `escalated_at ASC NULLS LAST, sequence ASC`. A manual adjustment, private reason and `ORDER_ADJUSTED` event commit together. The v3 event uses the existing non-identifying projection and Merkle worker. No change to v1 queue or v2 consent serialization. Staff and display queues, call-next, direct call guards, notifications, hold eligibility and position use the same waiting order. No automatic priority.
+
 ## Phase 2 intake
 
 `GET /api/intake/visits/:id` returns a step count, token number and warning flag. `POST` accepts `{step,value}`. Both require today's active owned token and current INTAKE and CARE_TEAM grants in the same transaction. The patient lock serializes submissions and withdrawal. `(token_id,step)` is unique. Answer rows are insert-only. No draft answers are returned to the browser on resume.

@@ -12,6 +12,7 @@ import { departmentFor } from './access';
 import { verify } from '../verify/service';
 import { append } from '../audit/append';
 import { publish, changes, type Notice } from '../../realtime/events';
+import { before, queueOrder } from './queuePolicy';
 import { notify, messages } from './notices';
 export const extensions = Router();
 const patient = roles('PATIENT'),
@@ -152,7 +153,7 @@ extensions.post(
                 departmentId: t.departmentId,
                 serviceDate: t.serviceDate,
                 status: 'WAITING',
-                sequence: { lt: t.sequence },
+                ...before(t),
               },
             })) > 1)
         )
@@ -343,7 +344,7 @@ extensions.get(
     });
     const next = await db.opToken.findMany({
       where: { ...where, status: 'WAITING' },
-      orderBy: { sequence: 'asc' },
+      orderBy: queueOrder,
       take: 5,
       select,
     });
@@ -394,6 +395,7 @@ extensions.get(
         publicRef: true,
         hospitalId: true,
         events: {
+          where: { eventType: { not: 'ORDER_ADJUSTED' } },
           orderBy: { createdAt: 'asc' },
           select: {
             id: true,

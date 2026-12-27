@@ -1,5 +1,13 @@
 # Demonstrate one outpatient visit
 
+## Phase 3 · Staff workspaces
+
+1. Use separate sessions for patient B, patient A, the General Medicine nurse and doctor. First request a General Medicine token as B. Then follow Phase 2 steps 2–5 as A, leaving both permissions enabled. A still waits behind B even with a screening alert.
+2. On the nurse desk, choose **Vitals & escalation** on A's row. Expand **Move ahead in queue**, enter `Synthetic staff review` and **Confirm escalation**. Check the changed order on the display. The same numbers are retained. This control is available only when a waiting visit can move ahead of another ordinary waiting visit.
+3. Enter fictional pulse `70` and temperature `36.7`, leaving unmeasured fields blank. **Save vitals**. Both blood pressure fields are required together. No measurement determines urgency.
+4. On the doctor desk use **Call next**, **Start consultation**, then **Review visit**. Compare the pinned alerts and allergy entry with the labelled items. Edit the chief complaint and press **Verify** on its row. Check the preserved original and timeline. Enter a fictional assessment and follow-up, **Save notes**, then **Complete visit**. Verification labels record a doctor's action, not a digital signature.
+5. The public receipt omits the order adjustment and clinical information. In the admin audit log, anchor and verify `ORDER_ADJUSTED`. Its commitment covers the queue event, not the private reason. Clinical access through these screens closes when the token is completed.
+
 ## Phase 2 · Synthetic intake
 
 1. Use separate browser profiles for `patient.a@demo.test`, `nurse.gm@demo.test` and `doctor.gm@demo.test`. Use fictional inputs only.

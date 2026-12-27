@@ -1,4 +1,5 @@
 import type { Prisma, OpToken } from '@prisma/client';
+import { queueOrder } from './queuePolicy';
 export const messages = [
   'You are next',
   'Your token was called',
@@ -30,7 +31,7 @@ export async function notifyNext(tx: Prisma.TransactionClient, t: OpToken) {
       serviceDate: t.serviceDate,
       status: 'WAITING',
     },
-    orderBy: { sequence: 'asc' },
+    orderBy: queueOrder,
     select: { id: true, notices: { where: { kind: messages[0] }, take: 1 } },
   });
   if (next && !next.notices.length) await notify(tx, next.id, messages[0]);

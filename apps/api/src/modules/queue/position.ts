@@ -1,6 +1,7 @@
 import { db } from '../../db';
 import type { OpToken } from '@prisma/client';
 import { wait } from '../../lib/wait';
+import { before } from './queuePolicy';
 export async function position(t: OpToken) {
   const where = { departmentId: t.departmentId, serviceDate: t.serviceDate };
   const [d, ahead, completed] = await Promise.all([
@@ -8,8 +9,10 @@ export async function position(t: OpToken) {
     db.opToken.count({
       where: {
         ...where,
-        sequence: { lt: t.sequence },
-        status: { in: ['WAITING', 'CALLED', 'IN_CONSULTATION'] },
+        OR: [
+          { status: 'WAITING', ...before(t) },
+          { status: { in: ['CALLED', 'IN_CONSULTATION'] } },
+        ],
       },
     }),
     db.opToken.findMany({

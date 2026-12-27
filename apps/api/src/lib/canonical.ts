@@ -11,7 +11,7 @@ export interface CanonicalEvent {
 }
 export function canonical(e: CanonicalEvent) {
   return JSON.stringify({
-    v: 1,
+    v: e.eventType === 'ORDER_ADJUSTED' ? 3 : 1,
     eventId: e.eventId,
     eventType: e.eventType,
     tokenRef: e.tokenRef,

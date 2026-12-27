@@ -32,6 +32,9 @@ it('hashes only the versioned public fields and puts only an opaque reference in
     name: 'private',
   };
   expect(canonical(injected)).not.toContain('private');
+  expect(
+    eventHash({ ...e, eventType: 'ORDER_ADJUSTED', newStatus: 'WAITING' }),
+  ).toBe('0xdcc921b16cd6da9cec5eb8ba99068cc10129b8f04f8022171916b8ff6918b992');
   for (const eventType of eventTypes)
     expect(canonical({ ...injected, eventType })).not.toContain('private');
   expect(

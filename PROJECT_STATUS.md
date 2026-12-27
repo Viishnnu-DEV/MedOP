@@ -1,5 +1,11 @@
 # MediChain OP — project status and handover
 
+## 27 December 2026 · MEDRECALL Phase 3 review
+
+[Staff walkthrough](docs/DEMO.md) · [Screens](docs/screens/README.md). Nurse measurements, manual escalation, doctor item review, assessment, follow-up and visit completion are implemented for synthetic data. The private visit timeline is encrypted. Queue adjustments use v3 commitments. No automatic reordering. Document processing, document proofs, wallet signatures and login, standards exports and Phase 6 remain open.
+
+Final `npm run ci` on Windows Node 22.20.0 passed lint, type checking and 48 tests (36 API, five browser workflows, six contracts, one shared). Production web build passed with a large chunk warning. Playwright checked the nurse and doctor dialogs at five widths and axe at 1440px in both themes. The escalation proof API test uses an in-memory chain adapter; the existing ordinary queue and permission browser flow uses local Hardhat. No public deployment or new Lighthouse run.
+
 ## 27 December 2026 · MEDRECALL Phase 2 review
 
 Optional synthetic intake and demo screening are implemented. [Walkthrough](docs/DEMO.md) · [Screens](docs/screens/README.md). Open staff desks poll for alerts. The sample dictation adapter is simulated; browser speech depends on device/provider and was not manually validated. No clinical approval. No queue escalation, vitals, clinical review, OCR, document proofs, wallet features or standards exports yet.

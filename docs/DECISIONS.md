@@ -1,5 +1,8 @@
 # Decisions
 
+- Phase 3: resolve staff visits by today's department and ticket number to preserve the nurse queue's number-only projection. Both current grants are required for the clinical workspace. The queue can operate without a chart. Only staff explicitly choosing escalation can adjust order; previous escalations retain precedence. A returned ticket resumes ordinary FIFO. A ticket on an active hold cannot be escalated.
+- Clinical entries are append-only. Latest value wins per item, original answers remain available, and new measurements replace prior verification for that field. Vital limits are synthetic input bounds, not clinical thresholds. Verification is a recorded doctor action; wallet signatures are a later phase.
+
 - Phase 2 requires both questionnaire and care-team permission before screening so a patient cannot submit a warning that staff are forbidden to see at submission. Neither is required to queue. Revoking either hides the corresponding alerts. Each saved answer is final for this demo visit.
 - Screening v1 evaluates five explicit booleans only: chest pain, FAST face/arm/speech signs, and severe breathlessness. A positive answer is a separate alert. Input from speech, free text, body area and pain score never decides urgency. Preserve the exact rule and source in the encrypted record. Do not reinterpret old answers or change FIFO order.
 - Use server timestamps and repeat reminders on open staff consoles instead of sending clinical information over sockets. This is a demo, not a monitored emergency system. Staff queue escalation is a separate phase.

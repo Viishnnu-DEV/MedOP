@@ -27,6 +27,7 @@ enum Status {
 }
 
 enum EventType {
+  ORDER_ADJUSTED
   HOLD_REQUESTED
   HOLD_APPROVED
   HOLD_REJECTED
@@ -230,7 +231,20 @@ model IntakeAcknowledgement {
   @@map("intake_acknowledgements")
 }
 
+model VisitEntry {
+  id String @id @default(uuid()) @db.Uuid
+  tokenId String @map("token_id") @db.Uuid
+  token OpToken @relation(fields:[tokenId], references:[id])
+  revision Int
+  envelope String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  @@unique([tokenId,revision])
+  @@map("visit_entries")
+}
+
 model OpToken {
+  entries VisitEntry[]
+  escalatedAt DateTime? @map("escalated_at") @db.Timestamptz(3)
   intake IntakeAnswer[]
   dependentId String? @db.Uuid
   dependent Dependent? @relation(fields:[dependentId,patientId],references:[id,ownerId])

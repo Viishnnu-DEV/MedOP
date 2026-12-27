@@ -12,6 +12,7 @@ import {
 import { Field, Info, values } from '../../components/common';
 import { Verify } from './Verify';
 import { Controls, Actions } from './Controls';
+import { Visit } from '../Visit';
 import { DeskTitle, Metric, Segments } from '../../components/Visual';
 const queueViews = ['All', 'Waiting', 'In progress', 'Closed'] as const;
 export function QueueDesk({ user }: { user: User }) {
@@ -236,6 +237,16 @@ export function QueueDesk({ user }: { user: User }) {
               <article className="queue-row" key={t.id}>
                 <h3>{t.tokenNumber}</h3>
                 <StatusPill status={t.status} />
+                {user.role === 'DOCTOR' &&
+                  ['WAITING', 'CALLED', 'IN_CONSULTATION'].includes(
+                    t.status,
+                  ) && (
+                    <Visit
+                      department={d.id}
+                      number={t.tokenNumber}
+                      doctorToken={t.id}
+                    />
+                  )}
                 {doctor && ['CALLED', 'IN_CONSULTATION'].includes(t.status) && (
                   <button
                     data-key={t.status === 'CALLED' ? 's' : 'c'}

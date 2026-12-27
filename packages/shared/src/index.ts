@@ -8,6 +8,36 @@ export const roles = [
   'AUDITOR',
 ] as const;
 export type Role = (typeof roles)[number];
+// Demo entry bounds, not clinical reference intervals.
+export const vitalFields = [
+  ['systolic', 'Systolic BP', 'mmHg', 20, 350, 1],
+  ['diastolic', 'Diastolic BP', 'mmHg', 10, 250, 1],
+  ['pulse', 'Pulse', 'bpm', 1, 350, 1],
+  ['oxygen', 'SpO₂', '%', 0, 100, 1],
+  ['temperature', 'Temperature', '°C', 20, 50, 0.1],
+  ['respiration', 'Respiratory rate', 'breaths/min', 1, 120, 1],
+  ['glucose', 'Blood sugar', 'mg/dL', 1, 1500, 1],
+] as const;
+export type VisitItem = {
+  key: string;
+  label: string;
+  value: string;
+  source: 'Patient Reported' | 'Hospital Record' | 'Doctor Verified';
+  original: string;
+  unit: string;
+  flagged: boolean;
+  acknowledged: boolean;
+};
+export type VisitView = {
+  revision: number;
+  status: TokenStatus;
+  escalated: boolean;
+  canMove: boolean;
+  items: VisitItem[];
+  history: { at: string; action: string; detail: string }[];
+  assessment?: string;
+  followUp?: string;
+};
 export const screeningQuestions = [
   'Chest pain now?',
   'Sudden face drooping?',
@@ -76,6 +106,7 @@ export const statuses = [
 export type TokenStatus = (typeof statuses)[number];
 
 export const eventTypes = [
+  'ORDER_ADJUSTED',
   'HOLD_REQUESTED',
   'HOLD_APPROVED',
   'HOLD_REJECTED',

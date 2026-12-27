@@ -16,6 +16,7 @@ import { admin } from './modules/admin/router';
 import { extensions } from './modules/queue/extensions';
 import { consentRouter } from './modules/consent/router';
 import { intakeRouter } from './modules/intake/router';
+import { visitRouter } from './modules/visits/router';
 export const app = express();
 app.disable('x-powered-by');
 app.use(
@@ -36,6 +37,7 @@ app.use((req, _res, next) => {
 app.use('/api/auth', authRouter);
 app.use('/api/consents', consentRouter);
 app.use('/api/intake', intakeRouter);
+app.use('/api/visits', visitRouter);
 app.use('/api', extensions);
 app.use('/api', directory);
 app.use('/api', tokens);

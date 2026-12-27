@@ -22,6 +22,14 @@ export async function quality(page: Page, label: string) {
       expect
         .soft(excess, `${label} ${colorScheme} ${width}`)
         .toBeLessThanOrEqual(0);
+      if (label === 'vitals' || label === 'clinical-review') {
+        const dialogOverflow = await page
+          .getByRole('dialog')
+          .evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
+        expect
+          .soft(dialogOverflow, `${label} dialog ${colorScheme} ${width}`)
+          .toBeLessThanOrEqual(0);
+      }
     }
     const violations = await page.evaluate(async () => {
       const result = await window.axe.run(document, {
@@ -47,7 +55,11 @@ export async function quality(page: Page, label: string) {
       animations: 'disabled' as const,
       style: '.foil img{filter:blur(8px)}',
     };
-    if (label === 'analytics' || label === 'audit')
+    if (label === 'vitals' || label === 'clinical-review') {
+      const dialog = page.getByRole('dialog');
+      await dialog.evaluate((el) => el.scrollTo(0, 0));
+      await dialog.screenshot(options);
+    } else if (label === 'analytics' || label === 'audit')
       await page
         .locator(label === 'analytics' ? '#insights' : '.verification')
         .screenshot(options);

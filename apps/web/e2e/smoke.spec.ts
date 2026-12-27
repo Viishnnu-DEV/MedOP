@@ -324,12 +324,25 @@ test('dependent check-in, hold decision, reception arrival and public display', 
     await Promise.all([patient, staff, tv].map((p) => p.close()));
   }
 });
-test('optional intake resumes and an assigned nurse acknowledges the demo alert', async ({
+test('optional intake resumes, staff escalate manually, record vitals, verify and complete', async ({
   browser,
 }) => {
   const patient = await browser.newPage(),
-    nurse = await browser.newPage();
+    nurse = await browser.newPage(),
+    doctor = await browser.newPage(),
+    earlier = await browser.newPage();
   try {
+    await login(earlier, 'patient.b');
+    await earlier
+      .getByRole('combobox', { name: 'Hospital', exact: true })
+      .selectOption({ label: 'DemoCare Hospital' });
+    await earlier
+      .getByRole('combobox', { name: 'Department', exact: true })
+      .selectOption({ label: 'General Medicine · Open' });
+    await earlier
+      .getByRole('button', { name: 'Request token', exact: true })
+      .click();
+    await expect(earlier.getByText('GM-015', { exact: true })).toBeVisible();
     await login(patient, 'patient.a');
     await patient.getByRole('link', { name: 'Manage permissions' }).click();
     for (const purpose of ['Visit questionnaire', 'Care team access']) {
@@ -390,7 +403,64 @@ test('optional intake resumes and an assigned nurse acknowledges the demo alert'
       .getByRole('button', { name: 'Acknowledge', exact: true })
       .click();
     await expect(nurse.getByText(/Response:/)).toBeVisible();
+    await nurse
+      .locator('.nurse-queue li')
+      .filter({ hasText: 'GM-016' })
+      .getByRole('button', { name: 'Vitals & escalation' })
+      .click();
+    const room = nurse.getByRole('dialog');
+    await room.getByText('Move ahead in queue').click();
+    await room
+      .getByLabel('Reason for escalation')
+      .fill('Synthetic staff review');
+    await room.getByRole('button', { name: 'Confirm escalation' }).click();
+    await expect(room.getByText(/Order adjusted/)).toBeVisible();
+    await room.getByLabel('Pulse', { exact: true }).fill('70');
+    await room.getByLabel('Temperature', { exact: true }).fill('36.7');
+    await room.getByRole('button', { name: 'Save vitals' }).click();
+    await expect(room.getByText('70', { exact: true })).toBeVisible();
+    await quality(nurse, 'vitals');
+    await login(doctor, 'doctor.gm');
+    await doctor
+      .getByRole('combobox', { name: 'Department', exact: true })
+      .selectOption({ label: 'General Medicine' });
+    await doctor
+      .getByRole('button', { name: 'Call next', exact: true })
+      .click();
+    const row = doctor.locator('.queue-row').filter({ hasText: 'GM-016' });
+    await row.getByRole('button', { name: 'Start consultation' }).click();
+    await expect(
+      row.getByRole('button', { name: 'Complete consultation' }),
+    ).toBeVisible();
+    await row.getByRole('button', { name: 'Review visit' }).click();
+    const review = doctor.getByRole('dialog');
+    await review
+      .getByRole('textbox', { name: 'Chief complaint' })
+      .fill('Fictional example');
+    await review
+      .getByRole('button', { name: 'Verify Chief complaint' })
+      .click();
+    await expect(review.getByText(/Original · Patient Reported/)).toBeVisible();
+    await review.getByLabel('Assessment').fill('Synthetic assessment');
+    await review.getByLabel('Follow-up').fill('Synthetic follow-up');
+    await review.getByRole('button', { name: 'Save notes' }).click();
+    await expect(
+      review
+        .locator('.visit-event')
+        .filter({ hasText: 'Synthetic assessment' }),
+    ).toBeVisible();
+    await review.evaluate((el) => el.scrollTo(0, 0));
+    await quality(doctor, 'clinical-review');
+    await review.getByRole('button', { name: 'Complete visit' }).click();
+    await expect(review).toHaveCount(0);
+    await doctor.getByRole('button', { name: 'Closed', exact: true }).click();
+    await expect(row.getByText('COMPLETED', { exact: true })).toBeVisible();
   } finally {
-    await Promise.all([patient.close(), nurse.close()]);
+    await Promise.all([
+      patient.close(),
+      nurse.close(),
+      doctor.close(),
+      earlier.close(),
+    ]);
   }
 });

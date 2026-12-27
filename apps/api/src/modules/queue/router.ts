@@ -10,7 +10,7 @@ import { append } from '../audit/append';
 import { idParam, missing } from '../hospitals/router';
 import { conflict, scope, summary, today, type Actor } from '../tokens/service';
 import { departmentFor } from './access';
-import { queuePolicy } from './queuePolicy';
+import { before, queueOrder, queuePolicy } from './queuePolicy';
 import { publish } from '../../realtime/events';
 import { randomUUID } from 'node:crypto';
 import { notify, notifyNext, messages } from './notices';
@@ -71,7 +71,7 @@ queue.get(
             serviceDate: new Date(today()),
             status: { in: ['WAITING', 'CALLED', 'IN_CONSULTATION'] },
           },
-          orderBy: { sequence: 'asc' },
+          orderBy: queueOrder,
           select: { tokenNumber: true, status: true, arrived: true },
         },
       },
@@ -105,7 +105,7 @@ async function apply(
           departmentId: t.departmentId,
           serviceDate: t.serviceDate,
           status: 'WAITING',
-          sequence: { lt: t.sequence },
+          ...before(t),
           holdUntil: { gt: new Date() },
         },
       })
@@ -129,6 +129,7 @@ async function apply(
     where: { id },
     data: {
       status: target,
+      escalatedAt: target === 'WAITING' ? null : undefined,
       receipt: target === 'COMPLETED' ? randomUUID() : undefined,
     },
   });
@@ -179,7 +180,7 @@ queue.patch(
               departmentId: t.departmentId,
               serviceDate: t.serviceDate,
               status: 'WAITING',
-              sequence: { lt: t.sequence },
+              ...before(t),
             },
           }))
         )
@@ -223,7 +224,7 @@ for (const report of [false, true]) {
       };
       const rows = await db.opToken.findMany({
         where,
-        orderBy: { sequence: 'asc' },
+        orderBy: queueOrder,
       });
       if (report)
         res.json({

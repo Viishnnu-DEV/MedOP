@@ -77,7 +77,11 @@ function aad(row: Context, kind: string) {
     ]),
   );
 }
-export function seal(row: Context, kind: 'answer' | 'ack', payload: object) {
+export function seal(
+  row: Context,
+  kind: 'answer' | 'ack' | 'visit',
+  payload: object,
+) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key(), iv);
   cipher.setAAD(aad(row, kind));
@@ -87,22 +91,29 @@ export function seal(row: Context, kind: 'answer' | 'ack', payload: object) {
   ]);
   return Buffer.concat([iv, cipher.getAuthTag(), bytes]).toString('base64');
 }
-export function readAnswer(row: IntakeAnswer) {
+export function openEnvelope(
+  row: Context & { envelope: string },
+  kind: 'answer' | 'visit',
+): unknown {
   const data = Buffer.from(row.envelope, 'base64');
   const cipher = createDecipheriv('aes-256-gcm', key(), data.subarray(0, 12));
-  cipher.setAAD(aad(row, 'answer'));
+  cipher.setAAD(aad(row, kind));
   cipher.setAuthTag(data.subarray(12, 28));
   const bytes = Buffer.concat([
     cipher.update(data.subarray(28)),
     cipher.final(),
   ]);
+  return JSON.parse(bytes.toString());
+}
+export function readAnswer(row: IntakeAnswer) {
   return z
     .object({
       version: z.literal(1),
       question: z.string(),
+      value: z.union([z.string(), z.boolean(), z.number()]),
       rule: z.enum(rulesV1).nullable(),
     })
-    .parse(JSON.parse(bytes.toString()));
+    .parse(openEnvelope(row, 'answer'));
 }
 export function timing(raised: Date, ack: Date | null, now = Date.now()) {
   const elapsed = Math.max(0, (ack?.getTime() ?? now) - raised.getTime());

@@ -14,7 +14,9 @@ Patients can verify each encrypted decision against its own batch of permission 
 
 **Phase 2 · Synthetic medical records and red-flag screening.** With questionnaire and care-team permission, open **Visit questionnaire** on an active ticket. Answer the five structured questions, choose a body area and pain score, then enter fictional history, medications and allergies. Saved steps resume from the server. Only explicit yes/no answers drive screening. Free text, speech transcripts and the body map are not screened. Assigned nurses and doctors can acknowledge alerts. **Demo rules, not clinically approved.** An open, connected staff console is required for reminders. No clinical advice or automatic queue change.
 
-Browser speech support varies and may use an external service. Use **Sample text** for the local mock or type synthetic answers. See [Phase 2 demo](docs/DEMO.md#phase-2--synthetic-intake). Vitals, escalation, clinical review, document processing, FHIR, ABHA, AYUSH, wallet login and doctor signatures are not yet implemented.
+Browser speech support varies and may use an external service. Use **Sample text** for the local mock or type synthetic answers. See [Phase 2 demo](docs/DEMO.md#phase-2--synthetic-intake).
+
+**Phase 3 · Staff workspaces.** With both permissions in place, assigned nurses can record synthetic vitals and assigned doctors can review intake, edit or verify items and enter an assessment and follow-up during consultation. A nurse or doctor may explicitly move a waiting token ahead with an encrypted reason. Screening alone never changes queue order. See the [staff walkthrough](docs/DEMO.md#phase-3--staff-workspaces). Document processing, FHIR, ABHA, AYUSH, wallet login and doctor signatures are not yet implemented.
 
 ## Local demo
 

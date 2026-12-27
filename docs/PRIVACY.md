@@ -1,5 +1,9 @@
 # Data boundaries and retention
 
+## Phase 3 staff entries
+
+The visit history uses authenticated encryption with a distinct `visit` context binding the row, token, revision and timestamp. Measurements, doctor edits, notes, staff identity and movement reasons are inside the envelope. Order adjustment timestamps, entry counts and links remain database metadata; a changed order is observable. Auditors see an order adjustment, not its reason. Clinical details are not included in public receipts or queue refresh messages. The staff dialog uses private no-store responses and clears its query cache on unmount. Closing the dialog does not delete the private history.
+
 ## Phase 2 synthetic clinical records
 
 Use only invented examples. Answers, matched rule, source and rule version are encrypted with AES-256-GCM and a new nonce per answer. Acknowledging staff identity is encrypted separately. HKDF derives a domain-specific key from `CONSENT_KEY`; access to that secret exposes both datasets. The database still reveals visit linkage, step, timestamps and acknowledgement linkage, which can reveal which question triggered an alert. Protect backups and database access accordingly. No clinical payload is sent to the chain, QR, public receipt, socket, or application log.

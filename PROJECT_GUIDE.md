@@ -65,7 +65,7 @@ All accounts below are synthetic. The local seed password is `Demo@12345`. Use s
 | `patient.b@demo.test` | Patient | Try a dependent in Pediatrics |
 | `reception@demo.test` | Receptionist | Search, verify QR and mark arrival |
 | `doctor.gm@demo.test` | Doctor | Call the next General Medicine token |
-| `nurse.gm@demo.test` | Nurse | View today's assigned active queue, arrival flags and permitted screening alerts; acknowledge alerts |
+| `nurse.gm@demo.test` | Nurse | View assigned active numbers, acknowledge alerts, record vitals and manually escalate with a reason |
 | `manager@demo.test` | Queue manager | Configure a department and review reports |
 | `admin@demo.test` | Administrator | Review analytics and run anchoring |
 | `auditor@demo.test` | Auditor | Check event and batch proofs |
@@ -170,6 +170,7 @@ Read `apps/api/prisma/schema.prisma` together with the SQL migrations. Prisma mo
 | `User`, `Session`, `LoginBackoff` | Accounts, roles, password digests, refresh lifecycle and throttling |
 | `Hospital`, `Department`, `DoctorAssignment` | Scope, schedule, codes, limits and staff assignments |
 | `DepartmentCounter`, `OpToken` | Department/date counter, sequence, status, QR digest, expiry and operational flags |
+| `VisitEntry` | Encrypted append-only measurements, manual escalation reasons, doctor reviews and notes |
 | `Dependent`, `Notice` | Owner-scoped aliases and fixed notification messages |
 | `ConsentRecord`, `NurseAssignment` | Encrypted v2 decisions and explicit department assignments |
 | `QueueEvent`, `BlockchainAnchor` | Append-only history, event digests, proofs and batch submission state |
@@ -177,7 +178,7 @@ Read `apps/api/prisma/schema.prisma` together with the SQL migrations. Prisma mo
 
 **Issuance:** validate scope, active configuration, service date, service hours, closed days, capacity and existing active visits. In one transaction increment the department/date counter, format `CODE-###`, insert the ticket and append `TOKEN_ISSUED`. Unique constraints protect numbering and prevent overlapping active tickets for the same patient/profile, department and date. Service dates and configured hours use UTC; Sunday is weekday 0.
 
-**Calling:** first-in, first-out uses sequence within a department and date. Row locking with `FOR UPDATE SKIP LOCKED` prevents simultaneous callers selecting the same waiting ticket. Updates lock and validate the ticket, apply the change, append the event and publish refresh hints after commit.
+**Calling:** ordinary waiting tickets use FIFO by sequence. A manual, reasoned adjustment by an assigned nurse or doctor moves a waiting ticket ahead of the ordinary line, behind earlier staff adjustments. No screening answer makes this change. Row locking with `FOR UPDATE SKIP LOCKED` prevents simultaneous callers selecting the same waiting ticket. Updates lock and validate the ticket, apply the change, append the event and publish refresh hints after commit.
 
 | From | To | Situation |
 |---|---|---|
@@ -226,6 +227,7 @@ All routes below are relative to `/api`. JSON writes require `Content-Type: appl
 | `GET /nurse/queue/:id` | Nurse-only active numbers for an assigned department |
 | `GET /intake/visits/:id`, `POST /intake/visits/:id` | Patient: resume or save the next step for today's visit |
 | `GET /intake/alerts`, `POST /intake/alerts/:id/acknowledge` | Assigned nurse or doctor: read permitted alerts or acknowledge one |
+| `GET /visits/:departmentId/:number?date=YYYY-MM-DD`, `POST` at the same URL | Assigned staff: private visit view and revision-checked actions. Nurses record vitals; doctors verify and record notes in consultation. |
 | `GET`, `POST /me/dependents` | Read or create owned aliases |
 | `POST /tokens`, `GET /tokens/:id` | Issue and retrieve a scoped ticket |
 | `POST /tokens/:id/qr/regenerate`, `/tokens/verify` | Rotate and verify opaque reference |

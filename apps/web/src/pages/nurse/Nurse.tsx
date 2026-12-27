@@ -5,6 +5,7 @@ import { Button, Card, EmptyState, StatusPill } from '../../components/ui';
 import { Info } from '../../components/common';
 import { useOnline } from '../../components/useOnline';
 import { tr } from '../../i18n';
+import { Visit } from '../Visit';
 
 const views = ['All active', 'Waiting', 'Arrived', 'In progress'] as const;
 export function Nurse() {
@@ -124,8 +125,7 @@ export function Nurse() {
                   onChange={setView}
                 />
                 <p>
-                  Read only · Updated{' '}
-                  {new Date(q.dataUpdatedAt).toLocaleTimeString()}
+                  Queue updated {new Date(q.dataUpdatedAt).toLocaleTimeString()}
                 </p>
                 <div aria-live="polite">
                   {visible?.length ? (
@@ -137,6 +137,10 @@ export function Nurse() {
                           <span>
                             {t.arrived ? '✓ Arrived' : 'Arrival not recorded'}
                           </span>
+                          <Visit
+                            department={selected.id}
+                            number={t.tokenNumber}
+                          />
                         </li>
                       ))}
                     </ul>
