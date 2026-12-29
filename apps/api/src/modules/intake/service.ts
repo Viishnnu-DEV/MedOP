@@ -77,11 +77,15 @@ function aad(row: Context, kind: string) {
     ]),
   );
 }
-export function seal(
-  row: Context,
-  kind: 'answer' | 'ack' | 'visit',
-  payload: object,
-) {
+type EnvelopeKind =
+  | 'answer'
+  | 'ack'
+  | 'visit'
+  | 'file'
+  | 'file-meta'
+  | 'extraction'
+  | 'document-review';
+export function seal(row: Context, kind: EnvelopeKind, payload: object) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key(), iv);
   cipher.setAAD(aad(row, kind));
@@ -93,7 +97,7 @@ export function seal(
 }
 export function openEnvelope(
   row: Context & { envelope: string },
-  kind: 'answer' | 'visit',
+  kind: EnvelopeKind,
 ): unknown {
   const data = Buffer.from(row.envelope, 'base64');
   const cipher = createDecipheriv('aes-256-gcm', key(), data.subarray(0, 12));

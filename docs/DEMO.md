@@ -1,5 +1,14 @@
 # Demonstrate one outpatient visit
 
+## Phase 4 · Documents and extraction
+
+1. Sign in as `patient.a@demo.test` with a General Medicine token active. Under **Manage permissions** allow **Document storage**, then **Read text from documents**. To use the doctor's combined visit dialog, also allow **Visit questionnaire** and **Care team access**.
+2. Open **Private scans** on the ticket. Download a bundled synthetic sample (Prescription, Lab report or Discharge summary), choose the matching **Document type** and **Save scan**. Only single-page PNG or JPEG up to 2 MB are accepted; other types, corrupt images and oversized bodies are rejected.
+3. **Open** the saved scan to see the server-reprocessed preview. Press **Read text from this scan**. The offline adapter only recognises the three bundled files by SHA-256 fingerprint; any other scan returns a single blank “Unrecognized scan” field rather than invented text.
+4. Check the labelled result: `Sample glucose · 102 mg/dL · AI Extracted · 96% · Unverified`, plus a blank “Handwritten note” row marked for manual review. The outline marks where the reader looked.
+5. On the doctor desk clear any earlier waiting token, then call this token and **Start consultation**. Open **Review visit → Scans & documents**. Correct the value and press **Verify**. The row becomes `✓ Doctor Verified` with the original preserved; one action per field.
+6. Stop here to check the boundaries: nurses cannot open documents, a patient cannot verify, verification is refused outside consultation, and withdrawing either permission hides extracted text or blocks new uploads immediately.
+
 ## Phase 3 · Staff workspaces
 
 1. Use separate sessions for patient B, patient A, the General Medicine nurse and doctor. First request a General Medicine token as B. Then follow Phase 2 steps 2–5 as A, leaving both permissions enabled. A still waits behind B even with a screening alert.

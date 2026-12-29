@@ -1,5 +1,15 @@
 # Architecture
 
+## Phase 4 documents and extraction
+
+`POST /api/documents/:tokenId?kind=…` accepts a raw `image/png` or `image/jpeg` body of at most 2 MB. `GET`, `GET /:id`, `POST /:id/extract` and `POST /:id/review` follow. Every route takes a `tokenId` (never a document id alone), locks the token with `FOR SHARE` in the same order as the state machine, then calls `requireConsent` in that transaction: `DOCUMENTS` for the patient or assigned doctor, plus `CARE_TEAM` for staff, plus `EXTRACTION` for text reading. Only `PATIENT` may upload or extract and only `DOCTOR` may review.
+
+Uploads are validated by decoding with `sharp` (12-megapixel cap, `failOn: 'warning'`). Original bytes and kind are stored in separate AES-256-GCM envelopes (`file`, `file-meta`) with domain-separated AAD. Uploads lock the token for update before counting the six-file limit. Previews are rotated, capped at 1600px and re-encoded to JPEG on read. `visit_documents` and `document_entries` are append-only via the existing immutable trigger; a unique constraint permits one doctor confirmation per extracted field.
+
+Extraction runs through an `ExtractionAdapter`. The offline adapter allow-lists the three bundled synthetic samples by SHA-256 and returns two labelled regions with a confidence value; an unknown fingerprint returns one blank field, never invented text. The result is written as `document_entries` field `-1` in its own transaction after re-checking consent, so a withdrawal that lands during extraction prevents the save. Doctors then append verified values as fields `0…n`.
+
+The preview returned to the browser is the re-encoded JPEG, so no original upload ever round-trips. Field outlines are drawn client-side from normalised `[x, y, w, h]` regions. Documents are not part of queue events, Merkle batches or receipts.
+
 ## Phase 3 staff workspaces
 
 `GET /api/visits/:departmentId/:number?date=YYYY-MM-DD` resolves an active token for today in the staff member's hospital. `POST` at the same URL accepts one revision-checked action (`vitals`, `move`, `verify`, `notes`). Both routes require today's UTC service date, department assignment and current questionnaire and care-team grants. Writes lock the token before the consent check. A nurse receives measurements and movement history, not the doctor's notes or full intake. Doctors can verify individual items and write notes only in consultation. The view folds encrypted, immutable visit entries over the original intake. Completion reuses the queue state machine; consent remains optional for the ordinary queue.

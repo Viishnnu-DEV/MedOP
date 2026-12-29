@@ -85,3 +85,145 @@ dialog:has(.visit-work) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.doc-row {
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.doc-row > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.doc-row h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.doc-row time {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.doc-upload,
+.doc-attach > summary {
+  margin: 1rem 0;
+}
+.doc-attach > summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: 700;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.sample-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.doc-frame {
+  position: relative;
+  margin: 0.75rem 0;
+  line-height: 0;
+}
+.doc-frame img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.doc-frame svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.doc-frame rect {
+  fill-opacity: 0.18;
+  stroke-width: 0.4;
+}
+.doc-frame rect.extracted {
+  fill: #59a5ff;
+  stroke: #59a5ff;
+}
+.doc-frame rect.verified {
+  fill: #39d98a;
+  stroke: #39d98a;
+}
+.doc-detail table {
+  min-width: 0;
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.doc-detail :is(th, td) {
+  text-align: left;
+  padding: 0.6rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.doc-review {
+  flex-wrap: wrap;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.doc-review input {
+  min-width: 0;
+  width: 9rem;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  padding: 0 0.6rem;
+}
+.doc-row,
+.doc-upload,
+.doc-detail > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.doc-upload input,
+.doc-review input {
+  max-width: 100%;
+}
+.doc-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.doc-detail table,
+.doc-detail tbody,
+.doc-detail tr,
+.doc-detail td,
+.doc-detail th {
+  display: block;
+  width: 100%;
+  white-space: normal;
+}
+.doc-detail thead {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.doc-detail td:empty {
+  display: none;
+}
+.doc-detail tr {
+  margin-block: 0.75rem;
+}
+@media (max-width: 760px) {
+  .doc-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

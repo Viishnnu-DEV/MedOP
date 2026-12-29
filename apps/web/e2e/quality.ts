@@ -22,7 +22,7 @@ export async function quality(page: Page, label: string) {
       expect
         .soft(excess, `${label} ${colorScheme} ${width}`)
         .toBeLessThanOrEqual(0);
-      if (label === 'vitals' || label === 'clinical-review') {
+      if (['vitals', 'clinical-review', 'document-review'].includes(label)) {
         const dialogOverflow = await page
           .getByRole('dialog')
           .evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
@@ -55,9 +55,13 @@ export async function quality(page: Page, label: string) {
       animations: 'disabled' as const,
       style: '.foil img{filter:blur(8px)}',
     };
-    if (label === 'vitals' || label === 'clinical-review') {
+    if (['vitals', 'clinical-review', 'document-review'].includes(label)) {
       const dialog = page.getByRole('dialog');
-      await dialog.evaluate((el) => el.scrollTo(0, 0));
+      if (label === 'document-review')
+        await dialog
+          .locator('.doc-detail')
+          .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      else await dialog.evaluate((el) => el.scrollTo(0, 0));
       await dialog.screenshot(options);
     } else if (label === 'analytics' || label === 'audit')
       await page

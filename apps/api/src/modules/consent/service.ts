@@ -181,4 +181,8 @@ export async function requireConsent(
     (purpose === 'EXTRACTION' && !allowed(history, 'DOCUMENTS'))
   )
     throw forbidden();
+  return {
+    extractionAllowed:
+      allowed(history, 'EXTRACTION') && allowed(history, 'DOCUMENTS'),
+  };
 }

@@ -187,6 +187,7 @@ model ConsentRecord {
   eventHash String @unique @map("event_hash")
   createdAt DateTime @map("created_at") @db.Timestamptz(3)
   @@unique([patientId,hospitalId,dependentId,revision],map:"consent_scope_revision")
+  @@index([createdAt,id],map:"consent_pending_order")
   @@map("consent_records")
 }
 
@@ -242,7 +243,31 @@ model VisitEntry {
   @@map("visit_entries")
 }
 
+model VisitDocument {
+  id String @id @default(uuid()) @db.Uuid
+  tokenId String @map("token_id") @db.Uuid
+  token OpToken @relation(fields:[tokenId],references:[id])
+  metadata String
+  envelope String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  events DocumentEntry[]
+  @@index([tokenId])
+  @@map("visit_documents")
+}
+
+model DocumentEntry {
+  id String @id @default(uuid()) @db.Uuid
+  documentId String @map("document_id") @db.Uuid
+  document VisitDocument @relation(fields:[documentId],references:[id])
+  field Int
+  envelope String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  @@unique([documentId,field])
+  @@map("document_entries")
+}
+
 model OpToken {
+  documents VisitDocument[]
   entries VisitEntry[]
   escalatedAt DateTime? @map("escalated_at") @db.Timestamptz(3)
   intake IntakeAnswer[]

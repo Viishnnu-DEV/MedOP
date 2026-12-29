@@ -8,6 +8,30 @@ export const roles = [
   'AUDITOR',
 ] as const;
 export type Role = (typeof roles)[number];
+export const documentKinds = [
+  'Prescription',
+  'Lab report',
+  'Discharge summary',
+] as const;
+export type DocumentKind = (typeof documentKinds)[number];
+export const documentLimit = 2 * 1024 * 1024;
+export type DocumentField = {
+  label: string;
+  value: string | null;
+  confidence: number | null;
+  region: [number, number, number, number];
+  original?: string;
+  verified?: boolean;
+};
+export type DocumentList = {
+  extractionAllowed: boolean;
+  files: { id: string; kind: DocumentKind; createdAt: string }[];
+};
+export type DocumentView = {
+  preview: string;
+  fields: DocumentField[] | null;
+  canVerify: boolean;
+};
 // Demo entry bounds, not clinical reference intervals.
 export const vitalFields = [
   ['systolic', 'Systolic BP', 'mmHg', 20, 350, 1],

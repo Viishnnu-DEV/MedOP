@@ -5,6 +5,7 @@ import { vitalFields, type VisitItem, type VisitView } from '@medichain/shared';
 import { api } from '../api/client';
 import { useOnline } from '../components/useOnline';
 import { Modal } from '../components/ui';
+import { DocumentSection } from './patient/Documents';
 import './visit.css';
 
 type Props = { department: string; number: string; doctorToken?: string };
@@ -333,6 +334,12 @@ function Workspace({
             </div>
             <button>Save notes</button>
           </form>
+        )}
+        {doctorToken && (
+          <details className="doc-attach">
+            <summary>Scans & documents</summary>
+            <DocumentSection tokenId={doctorToken} canUpload={false} />
+          </details>
         )}
         <h3>Visit timeline</h3>
         {!view.history.length && <p>No entries yet.</p>}

@@ -17,6 +17,7 @@ import { extensions } from './modules/queue/extensions';
 import { consentRouter } from './modules/consent/router';
 import { intakeRouter } from './modules/intake/router';
 import { visitRouter } from './modules/visits/router';
+import { documentRouter } from './modules/documents/router';
 export const app = express();
 app.disable('x-powered-by');
 app.use(
@@ -38,6 +39,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/consents', consentRouter);
 app.use('/api/intake', intakeRouter);
 app.use('/api/visits', visitRouter);
+app.use('/api/documents', documentRouter);
 app.use('/api', extensions);
 app.use('/api', directory);
 app.use('/api', tokens);

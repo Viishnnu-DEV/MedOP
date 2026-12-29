@@ -291,6 +291,11 @@ export function Card() {
           {tr('Visit questionnaire')} →
         </Link>
       )}
+      {t && activeStatus(t.status) && (
+        <Link className="permission-entry" to={`/documents/${t.id}`}>
+          {tr('Private scans')} →
+        </Link>
+      )}
       {t && (
         <Ticket className="digital-pass" data-called={t.status === 'CALLED'}>
           <div className="foil">

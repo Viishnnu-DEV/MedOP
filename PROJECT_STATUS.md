@@ -1,5 +1,11 @@
 # MediChain OP — project status and handover
 
+## 29 December 2026 · MEDRECALL Phase 4 review
+
+[Document walkthrough](docs/DEMO.md) · [Screens](docs/screens/README.md). Private uploads, encrypted originals, permission checks, re-encoded previews and doctor corrections are implemented. The offline reader matches three synthetic fixtures; confidence is simulated. Unknown files require manual review. No general OCR provider or document anchoring yet.
+
+`npm run ci` passed lint, type checking and 50 tests (38 API, five browser workflows, six contracts, one shared). The staff workflow includes patient upload, mock extraction and doctor correction. Both document views passed width and axe checks in both themes. Web production build passed with a large chunk warning. Local health reported database and chain up. Phase 5 Web3 extensions and Phase 6 interoperability and polish remain open.
+
 ## 27 December 2026 · MEDRECALL Phase 3 review
 
 [Staff walkthrough](docs/DEMO.md) · [Screens](docs/screens/README.md). Nurse measurements, manual escalation, doctor item review, assessment, follow-up and visit completion are implemented for synthetic data. The private visit timeline is encrypted. Queue adjustments use v3 commitments. No automatic reordering. Document processing, document proofs, wallet signatures and login, standards exports and Phase 6 remain open.

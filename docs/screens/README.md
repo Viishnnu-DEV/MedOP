@@ -11,6 +11,8 @@ Synthetic Playwright fixtures, 1440px wide. The QR is blurred. Analytics and ver
 | Staff screening alert | [Dark](staff-alert-dark.png) | [Light](staff-alert-light.png) |
 | Nurse measurements | [Dark](vitals-dark.png) | [Light](vitals-light.png) |
 | Doctor review | [Dark](clinical-review-dark.png) | [Light](clinical-review-light.png) |
+| Private scans | [Dark](documents-dark.png) | [Light](documents-light.png) |
+| Document review | [Dark](document-review-dark.png) | [Light](document-review-light.png) |
 | Verified grant and withdrawal | [Dark](verified-permissions-dark.png) | [Light](verified-permissions-light.png) |
 | Nurse desk | [Dark](nurse-dark.png) | [Light](nurse-light.png) |
 | Digital pass | [Dark](ticket-dark.png) | [Light](ticket-light.png) |

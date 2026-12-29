@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { quality } from './quality';
 test('public introduction, gallery and remembered preferences', async ({
   page,
@@ -345,7 +347,12 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     await expect(earlier.getByText('GM-015', { exact: true })).toBeVisible();
     await login(patient, 'patient.a');
     await patient.getByRole('link', { name: 'Manage permissions' }).click();
-    for (const purpose of ['Visit questionnaire', 'Care team access']) {
+    for (const purpose of [
+      'Visit questionnaire',
+      'Care team access',
+      'Document storage',
+      'Read text from documents',
+    ]) {
       await patient.getByRole('button', { name: `Allow: ${purpose}` }).click();
       await expect(
         patient.getByRole('button', { name: `Withdraw: ${purpose}` }),
@@ -361,6 +368,8 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     await patient
       .getByRole('button', { name: 'Request token', exact: true })
       .click();
+    await uploadScan(patient);
+    await patient.getByRole('link', { name: 'Back to token' }).click();
     await patient.getByRole('link', { name: /Visit questionnaire/ }).click();
     const click = (name: string) =>
       patient.getByRole('button', { name, exact: true }).click();
@@ -451,6 +460,7 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     ).toBeVisible();
     await review.evaluate((el) => el.scrollTo(0, 0));
     await quality(doctor, 'clinical-review');
+    await reviewScan(doctor);
     await review.getByRole('button', { name: 'Complete visit' }).click();
     await expect(review).toHaveCount(0);
     await doctor.getByRole('button', { name: 'Closed', exact: true }).click();
@@ -464,3 +474,39 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     ]);
   }
 });
+
+async function uploadScan(patient: Page) {
+  const sample = ['public/demo-files', 'apps/web/public/demo-files']
+    .map((path) => resolve(process.cwd(), path, 'lab.png'))
+    .find((path) => existsSync(path))!;
+  await patient.getByRole('link', { name: /Private scans/ }).click();
+  await patient.getByLabel('Document type').selectOption('Lab report');
+  await patient.setInputFiles('input[name="file"]', sample);
+  await patient.getByRole('button', { name: 'Save scan' }).click();
+  await expect(
+    patient.getByRole('heading', { name: 'Saved scans' }),
+  ).toBeVisible();
+  await patient.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(patient.getByAltText('Lab report scan preview')).toBeVisible();
+  await patient
+    .getByRole('button', { name: 'Read text from this scan' })
+    .click();
+  await expect(patient.getByText(/AI Extracted/)).toBeVisible();
+  await expect(patient.getByText(/Unverified/)).toBeVisible();
+  await expect(patient.getByText(/Doctor Verified/)).toHaveCount(0);
+  await quality(patient, 'documents');
+}
+async function reviewScan(doctor: Page) {
+  const review = doctor.locator('.doc-attach');
+  await review.getByText('Scans & documents').click();
+  await expect(review.getByText(/Lab report/)).toBeVisible();
+  await review.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(review.getByText(/Unverified/)).toBeVisible();
+  await review
+    .locator('.doc-review input')
+    .first()
+    .fill('Fictional corrected value');
+  await review.locator('.doc-review button').first().click();
+  await expect(review.getByText(/✓ Doctor Verified/)).toBeVisible();
+  await quality(doctor, 'document-review');
+}

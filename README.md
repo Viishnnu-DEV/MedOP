@@ -16,7 +16,9 @@ Patients can verify each encrypted decision against its own batch of permission 
 
 Browser speech support varies and may use an external service. Use **Sample text** for the local mock or type synthetic answers. See [Phase 2 demo](docs/DEMO.md#phase-2--synthetic-intake).
 
-**Phase 3 · Staff workspaces.** With both permissions in place, assigned nurses can record synthetic vitals and assigned doctors can review intake, edit or verify items and enter an assessment and follow-up during consultation. A nurse or doctor may explicitly move a waiting token ahead with an encrypted reason. Screening alone never changes queue order. See the [staff walkthrough](docs/DEMO.md#phase-3--staff-workspaces). Document processing, FHIR, ABHA, AYUSH, wallet login and doctor signatures are not yet implemented.
+**Phase 3 · Staff workspaces.** With both permissions in place, assigned nurses can record synthetic vitals and assigned doctors can review intake, edit or verify items and enter an assessment and follow-up during consultation. A nurse or doctor may explicitly move a waiting token ahead with an encrypted reason. Screening alone never changes queue order. See the [staff walkthrough](docs/DEMO.md#phase-3--staff-workspaces).
+
+**Phase 4 · Documents and offline extraction.** Patients can store up to six single-page PNG or JPEG scans for a visit after allowing document storage. An offline, allow-listed mock reader recognises three bundled synthetic samples, returns labelled regions with a confidence value, and reports anything else as an unrecognised scan instead of inventing text. Extracted values are labelled *AI Extracted · Unverified* until an assigned doctor corrects one during consultation. Nothing is sent to a blockchain. FHIR, ABHA, AYUSH, wallet login and doctor signatures are not yet implemented. See the [document walkthrough](docs/DEMO.md#phase-4--documents-and-extraction).
 
 ## Local demo
 

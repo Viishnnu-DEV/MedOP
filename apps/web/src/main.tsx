@@ -57,6 +57,9 @@ const Alerts = lazy(async () => ({
 const Permissions = lazy(async () => ({
   default: (await import('./pages/patient/Permissions.js')).Permissions,
 }));
+const Documents = lazy(async () => ({
+  default: (await import('./pages/patient/Documents.js')).Documents,
+}));
 const Nurse = lazy(async () => ({
   default: (await import('./pages/nurse/Nurse.js')).Nurse,
 }));
@@ -256,6 +259,16 @@ function Site() {
               element={
                 u?.role === 'PATIENT' ? (
                   <Permissions />
+                ) : (
+                  <Navigate to="/desk" replace />
+                )
+              }
+            />
+            <Route
+              path="/documents/:id"
+              element={
+                u?.role === 'PATIENT' ? (
+                  <Documents />
                 ) : (
                   <Navigate to="/desk" replace />
                 )

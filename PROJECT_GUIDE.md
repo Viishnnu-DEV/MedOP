@@ -4,7 +4,7 @@
 
 MediChain OP gives patients a digital place in a hospital outpatient queue. Reception staff issue and verify tickets, clinicians call patients, and auditors check the recorded history. PostgreSQL runs the queue. A blockchain commitment lets auditors check whether a recorded event matches an earlier batch. It does not make the queue faster.
 
-This is a **synthetic-data proof of concept**. Use invented details only. Optional encrypted intake stores synthetic medical records. Five demo screening questions can alert assigned staff. The rules are not clinically approved and do not determine queue order, diagnoses or treatment. Patients do not need a wallet.
+This is a **synthetic-data proof of concept**. Use invented details only. Optional encrypted intake stores synthetic medical records. Five demo screening questions can alert assigned staff. Patients may store a few synthetic document scans that an offline mock reader parses; extracted values stay unverified until a doctor corrects them. The rules are not clinically approved and do not determine queue order, diagnoses or treatment. Patients do not need a wallet.
 
 ## Contents
 
@@ -171,6 +171,7 @@ Read `apps/api/prisma/schema.prisma` together with the SQL migrations. Prisma mo
 | `Hospital`, `Department`, `DoctorAssignment` | Scope, schedule, codes, limits and staff assignments |
 | `DepartmentCounter`, `OpToken` | Department/date counter, sequence, status, QR digest, expiry and operational flags |
 | `VisitEntry` | Encrypted append-only measurements, manual escalation reasons, doctor reviews and notes |
+| `VisitDocument`, `DocumentEntry` | Encrypted scan bytes and metadata, plus append-only extraction results and one doctor correction per field |
 | `Dependent`, `Notice` | Owner-scoped aliases and fixed notification messages |
 | `ConsentRecord`, `NurseAssignment` | Encrypted v2 decisions and explicit department assignments |
 | `QueueEvent`, `BlockchainAnchor` | Append-only history, event digests, proofs and batch submission state |
@@ -228,6 +229,7 @@ All routes below are relative to `/api`. JSON writes require `Content-Type: appl
 | `GET /intake/visits/:id`, `POST /intake/visits/:id` | Patient: resume or save the next step for today's visit |
 | `GET /intake/alerts`, `POST /intake/alerts/:id/acknowledge` | Assigned nurse or doctor: read permitted alerts or acknowledge one |
 | `GET /visits/:departmentId/:number?date=YYYY-MM-DD`, `POST` at the same URL | Assigned staff: private visit view and revision-checked actions. Nurses record vitals; doctors verify and record notes in consultation. |
+| `GET/POST /documents/:tokenId`, `GET /documents/:tokenId/:id`, `POST …/extract`, `POST …/review` | Patient: store and read own scans under `DOCUMENTS`/`EXTRACTION`. Doctor: view and correct extracted values during consultation. |
 | `GET`, `POST /me/dependents` | Read or create owned aliases |
 | `POST /tokens`, `GET /tokens/:id` | Issue and retrieve a scoped ticket |
 | `POST /tokens/:id/qr/regenerate`, `/tokens/verify` | Rotate and verify opaque reference |

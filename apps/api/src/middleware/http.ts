@@ -28,6 +28,17 @@ export const validate =
   };
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) return next(err);
+  if (err?.type === 'entity.too.large') {
+    res
+      .status(413)
+      .json({
+        error: {
+          code: 'TOO_LARGE',
+          message: 'Upload exceeds the allowed size.',
+        },
+      });
+    return;
+  }
   const safe =
     err instanceof HttpError
       ? err

@@ -1,5 +1,11 @@
 # Data boundaries and retention
 
+## Phase 4 stored scans
+
+Use fictional scans only. The server validates image format, not whether content is synthetic. Original bytes (including embedded metadata), type, extracted values, corrections and reviewer identity are encrypted. Approximate size, record links and timestamps remain observable. Only a re-encoded preview is returned. Access requires an active visit and document permission; assigned doctors also need care-team permission. Nurses cannot open scans. No document data enters queue payloads, realtime messages, public receipts or the blockchain.
+
+Withdrawal blocks subsequent API access; open screens update on refresh or polling. Withdrawing text reading hides extracted values but preserves scan access. Withdrawal does not erase stored data or previously viewed copies. Append-only triggers prevent routine deletion; a controlled retention and purge process is still required before any real deployment.
+
 ## Phase 3 staff entries
 
 The visit history uses authenticated encryption with a distinct `visit` context binding the row, token, revision and timestamp. Measurements, doctor edits, notes, staff identity and movement reasons are inside the envelope. Order adjustment timestamps, entry counts and links remain database metadata; a changed order is observable. Auditors see an order adjustment, not its reason. Clinical details are not included in public receipts or queue refresh messages. The staff dialog uses private no-store responses and clears its query cache on unmount. Closing the dialog does not delete the private history.
