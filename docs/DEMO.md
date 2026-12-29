@@ -1,5 +1,21 @@
 # Demonstrate one outpatient visit
 
+## Full demo · From input to export
+
+Run `npm run dev` with Docker Desktop running. Open `http://localhost:5173` in separate browser profiles for each role. All seeded demo accounts use `Demo@12345`. Use invented examples only. Keep the same ticket throughout; its number depends on today's counter.
+
+| Who | Action | Expected result |
+|---|---|---|
+| Patient `patient.a@demo.test` | Under **Manage permissions** allow questionnaire, care team, storage and text reading for DemoCare / Myself. Request General Medicine. | A ticket with a QR and live status. The QR identifies the ticket only. |
+| Patient | Open **AYUSH & FHIR export**. Select `Siddha`, type `Demo practice`, `Demo product K`, `17 days`, then **Save AYUSH details**. Choose **Link demo ID**. | Four **Patient Reported** entries and a fictional `DEMO-…` identifier. There is no ABHA service connection. |
+| Patient | Return to the token. Complete **Visit questionnaire** with fictional answers. For **Private scans**, upload [this printed test image](screens/printed-sample.jpg) as a lab report. Open it and select **Read text from this scan**. | Local OCR should read `Synthetic Lab Report`, `Demo Sample 4728`, `Collection time 09:15`. Check against the image. Screening can alert staff. Neither action changes queue order. |
+| Nurse `nurse.gm@demo.test` | Acknowledge any alert. Choose **Vitals & escalation**, enter pulse `70` and temperature `36.7`, save. | Measurements appear with their units. If demonstrating manual movement, start with two waiting patients as described below. |
+| Doctor `doctor.gm@demo.test` | Call next until the intended number is reached, start consultation, open **Review visit**. Change Products to `Reviewed product K` and press its **Verify** button. Save a fictional assessment and follow-up. | Doctor Verified entry with preserved original. Review scans and optionally sign the saved notes before completing. |
+| Admin `admin@demo.test` | Run anchoring. Check **Private record anchors**. | Aggregate counts reflect stored commitments. Use the doctor or patient screen to verify a specific proof while the consultation is open. |
+| Doctor, then patient | Complete the visit. Open that ticket from **Your tokens → AYUSH & FHIR export**. Select **Download FHIR R4**. | In `demo-visit.fhir.json`, check `Encounter.status` is `finished`, `QuestionnaireResponse` retains `Demo product K`, an `Observation` contains `Reviewed product K`, and `ClinicalImpression` contains the saved notes. |
+
+Unlink the sandbox ID and export again: the patient identifier is omitted. Withdraw questionnaire consent: subsequent exports are denied. Previous downloads remain local, unencrypted files. These steps do not need a wallet; use the optional signing workflow below before completion.
+
 ## Phase 5 · Private verification
 
 1. Open the exact configured app origin, normally `http://localhost:5173`. Use an injected EVM wallet with a separate fictional test account on chain 31337 (`http://127.0.0.1:8545`). Signing requires no funds. Never use a funded wallet or the backend anchor signer.
@@ -12,7 +28,7 @@
 
 1. Sign in as `patient.a@demo.test` with a General Medicine token active. Under **Manage permissions** allow **Document storage**, then **Read text from documents**. To use the doctor's combined visit dialog, also allow **Visit questionnaire** and **Care team access**.
 2. Open **Private scans** on the ticket. Download a bundled synthetic sample (Prescription, Lab report or Discharge summary), choose the matching **Document type** and **Save scan**. Only single-page PNG or JPEG up to 2 MB are accepted; other types, corrupt images and oversized bodies are rejected.
-3. **Open** the saved scan to see the server-reprocessed preview. Press **Read text from this scan**. The offline adapter only recognises the three bundled files by SHA-256 fingerprint; any other scan returns a single blank “Unrecognized scan” field rather than invented text.
+3. **Open** the saved scan to see the server-reprocessed preview. Press **Read text from this scan**. The three bundled samples are recognized by fingerprint; mismatched categories are marked for review. A different image runs through local printed English OCR. Results may contain errors. Up to 20 lines are processed; unreadable lines require manual review.
 4. Check the labelled result: `Sample glucose · 102 mg/dL · AI Extracted · 96% · Unverified`, plus a blank “Handwritten note” row marked for manual review. The outline marks where the reader looked.
 5. On the doctor desk clear any earlier waiting token, then call this token and **Start consultation**. Open **Review visit → Scans & documents**. Correct the value and press **Verify**. The row becomes `✓ Doctor Verified` with the original preserved; one action per field.
 6. Stop here to check the boundaries: nurses cannot open documents, a patient cannot verify, verification is refused outside consultation, and withdrawing either permission hides extracted text or blocks new uploads immediately.

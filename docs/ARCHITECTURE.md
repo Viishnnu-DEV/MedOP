@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 6 · Visit exchange
+
+`GET /api/exchange/:id` and `GET /api/exchange/:id/fhir` require ownership and current questionnaire permission for the hospital and exact profile. Today's active tickets and completed visits are eligible. This patient path does not extend the staff access window. `POST` writes an encrypted `ayush` response or `sandbox` link decision after a revision check and token lock. The staff operation schema excludes both. AYUSH input also requires care-team permission and a waiting or called ticket. The assigned doctor can verify or correct individual items in consultation. No new queue transitions or blockchain payloads.
+
+The exporter creates a collection Bundle with fresh UUIDs and internal `urn:uuid:` references. Patient and ambulatory Encounter are always present. QuestionnaireResponse preserves submitted answers. Observations carry reviewed values and the latest measurements with LOINC and UCUM codes. ClinicalImpression carries a saved assessment and follow-up. Source tags distinguish patient, hospital and doctor input. Absent fields are omitted. This is a general R4 demonstration, not an ABDM profile or national exchange integration.
+
+`GET /api/admin/proof-summary` counts private commitments by recorded anchor state inside one hospital-scoped snapshot. This reports database status, not a fresh on-chain verification.
+
 ## Phase 5 private verification
 
 `private_commitments` holds v4 commitments for two kinds of immutable records. A scan commits to the encrypted metadata and original encrypted bytes. A signed note commits to the encrypted note digest and encrypted signature envelope. The worker also imports pre-Phase-5 scans in small batches. Private batches are scoped to a hospital, reserved under a transaction-scoped advisory lock and processed through the existing sorted-pair Merkle and confirmation/retry pipeline. The immutable sibling paths live in `private_proofs`. Queue v1, consent v2 and order-adjustment v3 serializers remain independent. No contract change.
@@ -14,7 +22,7 @@ Wallet actions use a one-use, two-minute challenge bound to action, origin, chai
 
 Uploads are validated by decoding with `sharp` (12-megapixel cap, `failOn: 'warning'`). Original bytes and kind are stored in separate AES-256-GCM envelopes (`file`, `file-meta`) with domain-separated AAD. Uploads lock the token for update before counting the six-file limit. Previews are rotated, capped at 1600px and re-encoded to JPEG on read. `visit_documents` and `document_entries` are append-only via the existing immutable trigger; a unique constraint permits one doctor confirmation per extracted field.
 
-Extraction runs through an `ExtractionAdapter`. The offline adapter allow-lists the three bundled synthetic samples by SHA-256 and returns two labelled regions with a confidence value; an unknown fingerprint returns one blank field, never invented text. The result is written as `document_entries` field `-1` in its own transaction after re-checking consent, so a withdrawal that lands during extraction prevents the save. Doctors then append verified values as fields `0…n`.
+Extraction runs through an `ExtractionAdapter`. The bundled synthetic samples use fixed SHA-256 matches and simulated results. Other scans use a fresh Tesseract.js worker with packaged English model data, no network fetch or disk cache, a single concurrent job and a 20-second recognition timeout. Only the first 20 lines are considered. Lines below 60/100 engine confidence or over 400 characters are left blank. Scores are engine heuristics, not medical certainty. Consent is rechecked before storing encrypted results in `document_entries` field `-1`. Doctors append verified values as fields `0…n`.
 
 The preview returned to the browser is the re-encoded JPEG. Field outlines are drawn client-side from normalised `[x, y, w, h]` regions. Document contents never enter queue events or receipts. Phase 5 batches encrypted-record commitments separately.
 

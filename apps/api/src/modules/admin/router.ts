@@ -8,6 +8,29 @@ import { validate, HttpError } from '../../middleware/http';
 import { idParam, missing } from '../hospitals/router';
 export const admin = Router();
 admin.use(authenticated);
+admin.get('/proof-summary', roles('ADMIN'), validate(), async (_req, res) => {
+  const hospitalId = res.locals.user.hospitalId;
+  if (!hospitalId) throw missing();
+  const where = {
+    OR: [
+      { document: { token: { hospitalId } } },
+      { entry: { token: { hospitalId } } },
+    ],
+  };
+  const [total, confirmed, failed] = await db.$transaction(
+    [
+      db.privateCommitment.count({ where }),
+      db.privateCommitment.count({
+        where: { ...where, proof: { anchor: { status: 'CONFIRMED' } } },
+      }),
+      db.privateCommitment.count({
+        where: { ...where, proof: { anchor: { status: 'FAILED' } } },
+      }),
+    ],
+    { isolationLevel: 'RepeatableRead' },
+  );
+  res.json({ confirmed, failed, pending: total - confirmed - failed });
+});
 admin.get('/insights', roles('ADMIN'), validate(), async (_req, res) => {
   const rows =
     await db.$queryRaw`SELECT to_char(service_date,'YYYY-MM-DD') AS day,

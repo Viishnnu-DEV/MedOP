@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { vitalFields, type VisitItem, type VisitView } from '@medichain/shared';
+import {
+  ayushLabels,
+  ayushSystems,
+  vitalFields,
+  type VisitItem,
+  type VisitView,
+} from '@medichain/shared';
 import type { IntakeAnswer, VisitEntry } from '@prisma/client';
 import { openEnvelope, readAnswer } from '../intake/service';
 import { conflict } from '../tokens/service';
@@ -24,6 +30,21 @@ const vitals = z
           v.systolic > v.diastolic)),
   );
 const revision = z.number().int().nonnegative();
+export const patientAction = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('ayush'),
+      revision,
+      system: z.enum(ayushSystems),
+      practices: text.max(240),
+      products: text.max(240),
+      duration: text.max(80),
+    })
+    .strict(),
+  z
+    .object({ kind: z.literal('sandbox'), revision, linked: z.boolean() })
+    .strict(),
+]);
 export const operation = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('vitals'), revision, values: vitals }).strict(),
   z.object({ kind: z.literal('move'), revision, reason: text.min(3) }).strict(),
@@ -40,6 +61,8 @@ export const operation = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 export type Operation = z.infer<typeof operation>;
+// The staff request schema never accepts patient actions.
+const stored = z.object({ op: z.union([operation, patientAction]) });
 const labels = [
   'Chest pain',
   'Face drooping',
@@ -59,6 +82,7 @@ export function validateReview(
 ) {
   const item = items.find((i) => i.key === op.key);
   if (!item) throw conflict();
+  if (item.key === 'ayush-system') z.enum(ayushSystems).parse(op.value);
   const vital = vitalFields.find(([key]) => key === op.key);
   if (vital) {
     const value = z
@@ -90,6 +114,7 @@ export function record(
   const items = new Map<string, VisitItem>();
   const history: VisitView['history'] = [];
   let notes: Pick<VisitView, 'assessment' | 'followUp'> = {};
+  let sandbox = false;
   if (doctor)
     for (const answer of answers) {
       const data = readAnswer(answer);
@@ -124,9 +149,9 @@ export function record(
         });
     }
   for (const entry of entries) {
-    const { op } = z
-      .object({ op: operation })
-      .parse(openEnvelope({ ...entry, step: entry.revision }, 'visit'));
+    const { op } = stored.parse(
+      openEnvelope({ ...entry, step: entry.revision }, 'visit'),
+    );
     const at = entry.createdAt.toISOString();
     if (op.kind === 'move')
       history.push({ at, action: 'Queue escalation', detail: op.reason });
@@ -154,6 +179,30 @@ export function record(
       });
     }
     if (!doctor) continue;
+    if (op.kind === 'sandbox') sandbox = op.linked;
+    if (op.kind === 'ayush') {
+      for (const field of Object.keys(
+        ayushLabels,
+      ) as (keyof typeof ayushLabels)[]) {
+        const key = `ayush-${field}`,
+          value = op[field];
+        items.set(key, {
+          key,
+          label: ayushLabels[field],
+          value,
+          original: value,
+          source: 'Patient Reported',
+          unit: '',
+          flagged: false,
+          acknowledged: false,
+        });
+      }
+      history.push({
+        at,
+        action: 'Patient Reported',
+        detail: `AYUSH · ${op.system}`,
+      });
+    }
     if (op.kind === 'verify') {
       const item = items.get(op.key);
       if (!item) throw conflict();
@@ -175,6 +224,7 @@ export function record(
     }
   }
   return {
+    sandbox,
     items: [...items.values()],
     history: history.sort((a, b) => b.at.localeCompare(a.at)),
     ...notes,

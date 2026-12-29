@@ -7,6 +7,7 @@ import { db } from '../src/db';
 import { auth } from '../src/modules/auth/service';
 import { issue } from '../src/modules/tokens/service';
 import { offlineAdapter } from '../src/modules/documents/adapter';
+import sharp from 'sharp';
 
 const samples = ['../web/public/demo-files', 'apps/web/public/demo-files']
   .map((path) => resolve(process.cwd(), path))
@@ -125,6 +126,26 @@ it('stores private scans, extracts only allowed content, and keeps verification 
     .expect(403);
 
   await grant('EXTRACTION', 2);
+  // A freshly rendered scan cannot match the bundled mock fingerprints.
+  const page = await sharp(
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="180">
+    <rect width="960" height="180" fill="white"/>
+    <text x="60" y="115" font-family="sans-serif" font-size="70" fill="black">Demo Sample 4728</text></svg>`),
+  )
+    .jpeg()
+    .toBuffer();
+  const custom = await upload(p, 'Lab report', page, 'image/jpeg').expect(201);
+  const customUrl = `/api/documents/${token.id}/${custom.body.id}`;
+  await request(app)
+    .post(customUrl + '/extract')
+    .set(p)
+    .expect(204);
+  const extracted = await request(app).get(customUrl).set(d).expect(200);
+  expect(extracted.body.fields[0]).toMatchObject({
+    label: 'Printed line 1',
+    value: expect.stringContaining('4728'),
+  });
+  expect(extracted.body.fields[0].verified).toBeUndefined();
   // A mismatched sample is not treated as a match: one blank field, no invented value.
   await request(app)
     .post(`/api/documents/${token.id}/${wrongKind.body.id}/extract`)

@@ -286,20 +286,27 @@ export function Card() {
         icon="ticket"
       />
       <Info pending={query.isPending} error={query.error} />
-      {t && activeStatus(t.status) && (
-        <Link className="permission-entry" to={`/intake/${t.id}`}>
-          {tr('Visit questionnaire')} →
-        </Link>
-      )}
-      {t?.status === 'IN_CONSULTATION' && (
-        <Link className="permission-entry" to={`/verify-visit/${t.id}`}>
-          Verify visit →
-        </Link>
-      )}
-      {t && activeStatus(t.status) && (
-        <Link className="permission-entry" to={`/documents/${t.id}`}>
-          {tr('Private scans')} →
-        </Link>
+      {t && (activeStatus(t.status) || t.status === 'COMPLETED') && (
+        <nav aria-label="Visit tools" className="visit-tools">
+          {t && activeStatus(t.status) && (
+            <Link className="permission-entry" to={`/intake/${t.id}`}>
+              {tr('Visit questionnaire')} →
+            </Link>
+          )}
+          {t?.status === 'IN_CONSULTATION' && (
+            <Link className="permission-entry" to={`/verify-visit/${t.id}`}>
+              Verify visit →
+            </Link>
+          )}
+          {t && activeStatus(t.status) && (
+            <Link className="permission-entry" to={`/documents/${t.id}`}>
+              {tr('Private scans')} →
+            </Link>
+          )}
+          <Link className="permission-entry" to={`/exchange/${t.id}`}>
+            AYUSH &amp; FHIR export →
+          </Link>
+        </nav>
       )}
       {t && (
         <Ticket className="digital-pass" data-called={t.status === 'CALLED'}>

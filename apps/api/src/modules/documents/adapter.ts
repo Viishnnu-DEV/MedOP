@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { createWorker, OEM, PSM } from 'tesseract.js';
 import sharp from 'sharp';
 import { z } from 'zod';
 import type { DocumentKind } from '@medichain/shared';
@@ -104,5 +106,81 @@ export const offlineAdapter: ExtractionAdapter = {
         region: [0.04, 0.53, 0.92, 0.22],
       },
     ];
+  },
+};
+
+// Each job gets a fresh worker so recognition state cannot transfer between visits.
+// Packaged weights and cacheMethod:none keep images and language data local.
+let busy = false;
+export const localReader: ExtractionAdapter = {
+  async extract(bytes, kind) {
+    const fingerprint = createHash('sha256').update(bytes).digest('hex');
+    if (Object.values(samples).some(([hash]) => hash === fingerprint))
+      return offlineAdapter.extract(bytes, kind);
+    if (busy) throw Error('Reader busy');
+    busy = true;
+    try {
+      const {
+        data,
+        info: { width, height },
+      } = await sharp(bytes, { limitInputPixels: 12000000, failOn: 'warning' })
+        .rotate()
+        .resize({
+          width: 1600,
+          height: 1600,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .flatten({ background: '#fff' })
+        .greyscale()
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      const worker = await createWorker('eng', OEM.LSTM_ONLY, {
+        langPath: join(
+          dirname(require.resolve('@tesseract.js-data/eng')),
+          '4.0.0_best_int',
+        ),
+        cacheMethod: 'none',
+        errorHandler: () => {},
+      });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+        const recognition = await Promise.race([
+          worker.recognize(data, {}, { blocks: true, text: true }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(Error('Reader timeout')), 20000);
+          }),
+        ]);
+        const lines =
+          recognition.data.blocks?.flatMap((block) =>
+            block.paragraphs.flatMap((p) => p.lines),
+          ) ?? [];
+        const result: Extraction = [];
+        for (const line of lines.slice(0, 20)) {
+          const { x0, y0, x1, y1 } = line.bbox;
+          const value = line.text.trim();
+          if (!value || x1 <= x0 || y1 <= y0) continue;
+          const readable = line.confidence >= 60 && value.length <= 400;
+          result.push({
+            label: `Printed line ${result.length + 1}`,
+            value: readable ? value : null,
+            confidence: readable ? Math.min(100, line.confidence) / 100 : null,
+            region: [
+              x0 / width,
+              y0 / height,
+              (x1 - x0) / width,
+              (y1 - y0) / height,
+            ],
+          });
+        }
+        return result.length ? result : offlineAdapter.extract(bytes, kind);
+      } finally {
+        clearTimeout(timer);
+        await worker.terminate();
+      }
+    } finally {
+      busy = false;
+    }
   },
 };

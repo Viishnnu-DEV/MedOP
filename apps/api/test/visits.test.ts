@@ -194,6 +194,38 @@ it('keeps movement manual, scopes care, preserves the original record and verifi
   await read(d).expect(403);
   await post(n, { ...vitals, revision: 5 }).expect(403);
   await status('COMPLETED');
+  const download = await request(app)
+    .get(`/api/exchange/${second.id}/fhir`)
+    .set(p)
+    .expect(200);
+  expect(download.headers['content-type']).toMatch(/application\/fhir\+json/);
+  expect(download.headers['cache-control']).toContain('no-store');
+  expect(download.body.entry).toContainEqual(
+    expect.objectContaining({
+      resource: expect.objectContaining({
+        resourceType: 'Observation',
+        valueQuantity: {
+          value: 73,
+          unit: 'bpm',
+          system: 'http://unitsofmeasure.org',
+          code: '/min',
+        },
+        status: 'final',
+      }),
+    }),
+  );
+  expect(download.body.entry).toContainEqual(
+    expect.objectContaining({
+      resource: expect.objectContaining({
+        resourceType: 'ClinicalImpression',
+        summary: 'Synthetic A',
+        note: [{ text: 'Synthetic B' }],
+      }),
+    }),
+  );
+  expect(download.text).not.toMatch(/Fictional reason|VD-002|@demo.test/);
+  await decide(3, 'INTAKE', false);
+  await request(app).get(`/api/exchange/${second.id}/fhir`).set(p).expect(403);
   const receipt = await db.opToken.findUniqueOrThrow({
     where: { id: second.id },
   });

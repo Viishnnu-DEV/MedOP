@@ -77,8 +77,9 @@ export function DocumentSection({
   return (
     <>
       <p>
-        Demo data · Offline sample reader. Confidence values are simulated.
-        Other files require manual review.
+        Demo data · Bundled samples use simulated results. Other synthetic scans
+        use local English OCR for up to 20 printed lines. Compare every result
+        with the image; unclear text needs manual review.
       </p>
       {!allowed && (
         <p>

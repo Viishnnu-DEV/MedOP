@@ -4,7 +4,7 @@
 
 MediChain OP gives patients a digital place in a hospital outpatient queue. Reception staff issue and verify tickets, clinicians call patients, and auditors check the recorded history. PostgreSQL runs the queue. A blockchain commitment lets auditors check whether a recorded event matches an earlier batch. It does not make the queue faster.
 
-This is a **synthetic-data proof of concept**. Use invented details only. Optional encrypted intake stores synthetic medical records. Five demo screening questions can alert assigned staff. Patients may store a few synthetic document scans that an offline mock reader parses; extracted values stay unverified until a doctor corrects them. The rules are not clinically approved and do not determine queue order, diagnoses or treatment. Patients do not need a wallet.
+This is a **synthetic-data proof of concept**. Use invented details only. Optional encrypted intake stores synthetic medical records. Five demo screening questions can alert assigned staff. Bundled synthetic documents use deterministic mock results. Other scans use local English OCR; extracted values stay unverified until a doctor confirms them. The rules are not clinically approved and do not determine queue order, diagnoses or treatment. Patients do not need a wallet.
 
 ## Contents
 
@@ -89,7 +89,8 @@ All accounts below are synthetic. The local seed password is `Demo@12345`. Use s
 - Use **Your tokens** to filter all, active or past visits. **Replace QR code** issues a new reference and invalidates the old one. A QR code identifies a token, not a person.
 - Open notifications to see next-in-line, called, delay and cancellation messages. Browser alerts require permission and an open app. They are not SMS, email or guaranteed background delivery.
 - **Running late** is a one-time request for one of the first two waiting positions or a called ticket. Staff may accept or reject. Approval protects the ticket for ten minutes without changing its sequence. An approved hold at the head can block the next call.
-- Cancel your own waiting ticket with a short operational reason. Ask reception about other corrections. After completion, submit a 1–5 rating and optional permitted queue comment. Keep medical details out of all text fields.
+- Open **AYUSH & FHIR export** to enter optional AYUSH practices before consultation. The doctor can correct the record without replacing the original. Download the updated FHIR R4 bundle from the same link, including after completion. Linking the simulated ABHA identifier is optional and does not contact a registry.
+- Cancel your own waiting ticket with a short operational reason. Ask reception about other corrections. After completion, submit a 1–5 rating and optional permitted queue comment. Keep medical details out of feedback and queue operations.
 
 ### Reception
 
@@ -233,6 +234,8 @@ All routes below are relative to `/api`. JSON writes require `Content-Type: appl
 | `GET/POST /documents/:tokenId`, `GET /documents/:tokenId/:id`, `POST …/extract`, `POST …/review` | Patient: store and read own scans under `DOCUMENTS`/`EXTRACTION`. Doctor: view and correct extracted values during consultation. |
 | `GET /documents/:tokenId/:id/proof` | Check the encrypted scan commitment and its Merkle path against the configured chain. |
 | `POST /wallet/link`, `POST /wallet/login`, `GET/POST /wallet/notes/:tokenId` | Optional patient sign-in and doctor signatures. Signing requests first obtain typed data from the corresponding `/challenge` endpoint. See [the demo](docs/DEMO.md#phase-5--private-verification). |
+| `GET/POST /exchange/:id`, `GET /exchange/:id/fhir` | Owner only: review saved values, submit AYUSH or link/unlink the mock identifier and download the current R4 collection. |
+| `GET /admin/proof-summary` | Hospital administrator: counts of confirmed, pending and failed private commitments, no individual records. |
 | `GET`, `POST /me/dependents` | Read or create owned aliases |
 | `POST /tokens`, `GET /tokens/:id` | Issue and retrieve a scoped ticket |
 | `POST /tokens/:id/qr/regenerate`, `/tokens/verify` | Rotate and verify opaque reference |

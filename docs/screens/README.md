@@ -8,6 +8,8 @@ Synthetic Playwright fixtures, 1440px wide. The QR is blurred. Analytics and ver
 | Patient desk | [Dark](desk-dark.png) | [Light](desk-light.png) |
 | Patient permissions | [Dark](permissions-dark.png) | [Light](permissions-light.png) |
 | Intake and patient warning | [Dark](intake-dark.png) | [Light](intake-light.png) |
+| Optional AYUSH input | [Dark](ayush-dark.png) | [Light](ayush-light.png) |
+| Completed visit and FHIR download | [Dark](exchange-dark.png) | [Light](exchange-light.png) |
 | Staff screening alert | [Dark](staff-alert-dark.png) | [Light](staff-alert-light.png) |
 | Nurse measurements | [Dark](vitals-dark.png) | [Light](vitals-light.png) |
 | Doctor review | [Dark](clinical-review-dark.png) | [Light](clinical-review-light.png) |

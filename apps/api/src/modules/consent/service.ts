@@ -144,6 +144,33 @@ export async function changeConsent(
   );
 }
 
+// Owner-only exchange includes completed visits. Staff access remains active-only.
+export async function requireExchange(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  id: string,
+) {
+  if (actor.role !== 'PATIENT') throw forbidden();
+  const token = await tx.opToken.findFirst({
+    where: {
+      id,
+      patientId: actor.id,
+      department: { isActive: true, hospital: { isActive: true } },
+      OR: [
+        { status: 'COMPLETED' },
+        {
+          serviceDate: new Date(today()),
+          status: { in: ['WAITING', 'CALLED', 'IN_CONSULTATION'] },
+        },
+      ],
+    },
+    select: { patientId: true, dependentId: true, hospitalId: true },
+  });
+  if (!token) throw missing();
+  const history = await decisions(tx, token);
+  if (!allowed(history, 'INTAKE')) throw forbidden();
+  return allowed(history, 'CARE_TEAM');
+}
 // Call in the SAME transaction as each protected operation. Never authorize from a cached preflight.
 export async function requireConsent(
   tx: Prisma.TransactionClient,

@@ -1,5 +1,13 @@
 # MediChain OP — project status and handover
 
+## 29 December 2026 · MEDRECALL Phase 6 complete
+
+[Full demo](docs/DEMO.md#full-demo--from-input-to-export) · [Screens](docs/screens/README.md). All six planned phases are implemented for synthetic demonstrations. Phase 6 adds encrypted AYUSH intake, review with preserved originals, a local mock ABHA identifier, completed-visit summaries, FHIR R4 JSON downloads and admin proof counts. New scans use local English OCR; three built-in samples use fixed results.
+
+`npm run ci` passed lint, type checking and 54 tests (42 API, five browser workflows, six contract and one shared). Playwright inspected the downloaded file after consultation. Two generated bundles passed the R4 JSON schema check; terminology and national profiles were not validated. The web build passed with a large Three.js chunk warning. Login returned HTTP 200, database and local chain reported up and eight seeded accounts matched the demo password.
+
+Use synthetic inputs only. Downloads are unencrypted. No live ABHA, public testnet, physical wallet extension or browser speech verification. A real deployment would need privacy, clinical, security and contract reviews, persistent chain infrastructure and signer custody arrangements.
+
 ## 29 December 2026 · MEDRECALL Phase 5 review
 
 [Wallet and proof demo](docs/DEMO.md#phase-5--private-verification) · [Screens](docs/screens/README.md). Optional patient wallet login, password-confirmed linking and unlinking, EIP-712 doctor note signatures, document integrity and private verification use the existing local root contract. Historical queue and consent verification remain separate.

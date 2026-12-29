@@ -8,6 +8,30 @@ export const roles = [
   'AUDITOR',
 ] as const;
 export type Role = (typeof roles)[number];
+export const ayushSystems = [
+  'Ayurveda',
+  'Yoga & Naturopathy',
+  'Unani',
+  'Siddha',
+  'Sowa-Rigpa',
+  'Homoeopathy',
+] as const;
+export const ayushLabels = {
+  system: 'AYUSH system',
+  practices: 'Practices or therapies',
+  products: 'Products or preparations',
+  duration: 'Duration of use',
+};
+export type VisitExchange = {
+  tokenNumber: string;
+  status: TokenStatus;
+  revision: number;
+  canEnter: boolean;
+  abha: string | null;
+  items: VisitItem[];
+  assessment?: string;
+  followUp?: string;
+};
 export const documentKinds = [
   'Prescription',
   'Lab report',

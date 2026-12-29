@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { vitalFields, type VisitItem, type VisitView } from '@medichain/shared';
+import {
+  ayushSystems,
+  vitalFields,
+  type VisitItem,
+  type VisitView,
+} from '@medichain/shared';
 import { api } from '../api/client';
 import { useOnline } from '../components/useOnline';
 import { Modal } from '../components/ui';
@@ -73,18 +78,30 @@ function Review({
       </div>
       {editable ? (
         <>
-          <input
-            key={item.value}
-            aria-label={item.label}
-            required
-            name="value"
-            defaultValue={item.value}
-            maxLength={500}
-            type={numeric ? 'number' : 'text'}
-            min={vital?.[3] ?? 0}
-            max={vital?.[4] ?? 10}
-            step={vital?.[5] ?? 1}
-          />
+          {item.key === 'ayush-system' ? (
+            <select
+              aria-label={item.label}
+              name="value"
+              defaultValue={item.value}
+            >
+              {ayushSystems.map((system) => (
+                <option key={system}>{system}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              key={item.value}
+              aria-label={item.label}
+              required
+              name="value"
+              defaultValue={item.value}
+              maxLength={500}
+              type={numeric ? 'number' : 'text'}
+              min={vital?.[3] ?? 0}
+              max={vital?.[4] ?? 10}
+              step={vital?.[5] ?? 1}
+            />
+          )}
           <button
             type="submit"
             className="secondary"

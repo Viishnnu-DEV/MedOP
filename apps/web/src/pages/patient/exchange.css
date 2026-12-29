@@ -1,0 +1,50 @@
+.exchange {
+  overflow-wrap: anywhere;
+}
+.exchange .permission-layout {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.exchange .permission-layout > div {
+  display: grid;
+  gap: 1.2rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.exchange section {
+  min-width: 0;
+}
+.exchange-head {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 1rem 0 1.5rem;
+}
+.exchange-head strong {
+  font-size: 1.45rem;
+  font-family: monospace;
+}
+.exchange dl > div {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.exchange dt {
+  font-weight: 650;
+}
+.exchange dd {
+  margin: 0.4rem 0 0;
+  white-space: pre-wrap;
+}
+.exchange dd small {
+  color: var(--muted);
+}
+.exchange :is(button, select, input) {
+  max-width: 100%;
+  white-space: normal;
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .exchange .permission-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

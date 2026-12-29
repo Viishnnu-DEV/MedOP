@@ -18,9 +18,11 @@ Browser speech support varies and may use an external service. Use **Sample text
 
 **Phase 3 · Staff workspaces.** With both permissions in place, assigned nurses can record synthetic vitals and assigned doctors can review intake, edit or verify items and enter an assessment and follow-up during consultation. A nurse or doctor may explicitly move a waiting token ahead with an encrypted reason. Screening alone never changes queue order. See the [staff walkthrough](docs/DEMO.md#phase-3--staff-workspaces).
 
-**Phase 4 · Documents and offline extraction.** Patients can store up to six single-page PNG or JPEG scans for a visit after allowing document storage. An offline mock reader recognises three bundled synthetic samples and marks other scans for manual review. Extracted values stay unverified until an assigned doctor confirms them. See the [document walkthrough](docs/DEMO.md#phase-4--documents-and-extraction).
+**Phase 4 · Documents and offline extraction.** Patients can store up to six single-page PNG or JPEG scans for a visit after allowing document storage. The bundled samples have deterministic mock results. Other synthetic scans use local Tesseract English OCR for up to 20 printed lines. Extracted values stay unverified until an assigned doctor confirms them. See the [document walkthrough](docs/DEMO.md#phase-4--documents-and-extraction).
 
-**Phase 5 · Private verification.** Check the integrity of a stored scan and verify a doctor's signature on saved assessment and follow-up notes during consultation. Patients can optionally link a demo wallet for login. Staff still sign in with their usual credentials. Only batch roots and random batch references go to the audit contract. See the [wallet and proof demo](docs/DEMO.md#phase-5--private-verification). FHIR export, mock ABHA and AYUSH are Phase 6.
+**Phase 5 · Private verification.** Check the integrity of a stored scan and verify a doctor's signature on saved assessment and follow-up notes during consultation. Patients can optionally link a demo wallet for login. Staff still sign in with their usual credentials. Only batch roots and random batch references go to the audit contract. See the [wallet and proof demo](docs/DEMO.md#phase-5--private-verification).
+
+**Phase 6 · Visit summary and export.** Open **AYUSH & FHIR export** on a ticket. Record optional fictional practices before consultation, link a local sandbox ID if desired, and download a FHIR R4 JSON bundle with the original responses, current measurements and doctor-reviewed information. The ID is simulated: no real ABHA number or external connection is needed. Admins see aggregate private anchor counts only. [Run the full demo](docs/DEMO.md#full-demo--from-input-to-export).
 
 ## Local demo
 

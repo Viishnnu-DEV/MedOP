@@ -1,5 +1,11 @@
 # Data boundaries and retention
 
+## Phase 6 · Patient export and sandbox
+
+AYUSH answers and per-visit sandbox link decisions use authenticated, encrypted visit entries. The optional `DEMO-` identifier is a keyed pseudonym scoped to hospital, account and dependent, never a real ABHA number. No government lookup, OTP, identity matching or cross-hospital linkage occurs. Unlinking excludes the identifier from future exports. The patient can export a completed visit only with current questionnaire consent. Care-team withdrawal blocks staff and new AYUSH submissions; the owner can still read their own saved record while questionnaire permission remains active.
+
+Export JSON contains synthetic clinical text and is **not encrypted** once downloaded. It excludes internal IDs, wallet information, names and contacts from account records, raw scans, OCR results, movement reasons, QR references and proofs. User-entered free text is included verbatim; never enter real data. The API sets `private, no-store`; revocation cannot remove a downloaded copy. Local OCR reads synthetic image data in a short-lived worker; no cloud OCR endpoint is used.
+
 ## Phase 5 wallets and commitments
 
 The API stores a keyed wallet lookup tag and encrypts doctor signature material. A signature can reveal a wallet address after decryption. The wallet sees the app origin and signing action; it receives an opaque digest for notes, never the notes or a patient identifier. Wallet providers may record metadata. Use separate synthetic accounts. Link and unlink require a password; no seed phrases or wallet private keys are collected. The prototype uses a domain-separated HMAC with the local JWT secret; changing that secret requires a migration for links and historical signer checks.
@@ -49,7 +55,7 @@ Permission history is visible only to its owner. Withdrawal denies subsequent au
 | Contract | Random batch ID, Merkle root, block timestamp and submitting address |
 | Application QR log | Fixed event name and success/failure flag |
 
-A QR code identifies a token, not a person. Verify identity per hospital procedure. Replacing a QR invalidates the previous reference. Do not collect diagnoses, medical notes or clinical priority information. Public/shared queue views use token numbers, never names.
+A QR code identifies a token, not a person. Verify identity per hospital procedure. Replacing a QR invalidates the previous reference. Keep clinical information out of operational queue fields. Public/shared queue views use token numbers, never names.
 
 Off-chain identifying data is deletable or anonymizable under an operator-defined retention policy. A real deployment must specify retention intervals, authenticated deletion procedures, backup expiry and handling of restricted reason text. Preserve append-only event integrity; delete or anonymize contact details separately from the random references used for verification. The prototype does not automate a statutory retention policy.
 

@@ -93,7 +93,7 @@ async function visit(
     if (!op)
       return {
         view: {
-          ...record(t.intake, t.entries, doctor),
+          ...staffRecord(record(t.intake, t.entries, doctor)),
           status: t.status,
           revision,
           canMove,
@@ -146,6 +146,14 @@ async function visit(
     await tx.visitEntry.create({ data: { ...meta, envelope } });
     return { changed: op.kind === 'move' ? summary(t) : undefined };
   });
+}
+function staffRecord({
+  items,
+  history,
+  assessment,
+  followUp,
+}: ReturnType<typeof record>) {
+  return { items, history, assessment, followUp };
 }
 visitRouter.get(path, validate(undefined, params, query), async (_req, res) => {
   const result = await visit(

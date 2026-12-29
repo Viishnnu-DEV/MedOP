@@ -15,6 +15,11 @@ type Row = {
   missed: number;
 };
 export function Insights() {
+  const proofs = useRead<{
+    confirmed: number;
+    pending: number;
+    failed: number;
+  }>('/admin/proof-summary', true, true);
   const q = useRead<Row[]>('/admin/insights'),
     rows = q.data ?? [],
     days = [...new Set(rows.map((r) => r.day))];
@@ -39,6 +44,19 @@ export function Insights() {
   );
   return (
     <section id="insights">
+      <h2>Private record anchors</h2>
+      <p>Hospital totals · Last recorded chain status</p>
+      <Info error={proofs.error} pending={proofs.isPending} />
+      {proofs.data && !proofs.error && (
+        <div className="metric-grid">
+          {(['confirmed', 'pending', 'failed'] as const).map((key, i) => (
+            <div className="metric" key={key}>
+              <span>{['✓ Confirmed', '◷ Pending', '! Retrying'][i]}</span>
+              <strong>{proofs.data[key]}</strong>
+            </div>
+          ))}
+        </div>
+      )}
       <h2>Queue patterns · 30 days</h2>
       <Info error={q.error} pending={q.isPending} />
       {busiest ? (

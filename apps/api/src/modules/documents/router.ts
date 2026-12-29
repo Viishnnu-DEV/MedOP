@@ -19,7 +19,7 @@ import { openEnvelope, seal } from '../intake/service';
 import { conflict, type Actor } from '../tokens/service';
 import {
   fields,
-  offlineAdapter,
+  localReader,
   preview,
   type ExtractionAdapter,
 } from './adapter';
@@ -303,4 +303,4 @@ export function createDocuments(adapter: ExtractionAdapter) {
   );
   return router;
 }
-export const documentRouter = createDocuments(offlineAdapter);
+export const documentRouter = createDocuments(localReader);

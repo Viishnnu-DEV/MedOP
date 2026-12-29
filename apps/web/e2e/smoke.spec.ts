@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { Wallet } from 'ethers';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { quality } from './quality';
 test('public introduction, gallery and remembered preferences', async ({
@@ -369,6 +369,21 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     await patient
       .getByRole('button', { name: 'Request token', exact: true })
       .click();
+    test.setTimeout(300000);
+    await patient.getByRole('link', { name: /AYUSH & FHIR/ }).click();
+    const exchangeUrl = patient.url();
+    await patient.getByLabel('AYUSH system').selectOption('Siddha');
+    await patient.getByLabel('Practices or therapies').fill('Demo practice');
+    await patient.getByLabel('Products or preparations').fill('Demo product K');
+    await patient.getByLabel('Duration of use').fill('17 days');
+    await quality(patient, 'ayush');
+    await patient.getByRole('button', { name: 'Save AYUSH details' }).click();
+    await expect(
+      patient.getByText('Demo product K', { exact: true }),
+    ).toBeVisible();
+    await patient.getByRole('button', { name: 'Link demo ID' }).click();
+    const sandbox = await patient.getByText(/^DEMO-[0-9A-F]{16}$/).innerText();
+    await patient.getByRole('link', { name: /Back to token/ }).click();
     await uploadScan(patient);
     await patient.getByRole('link', { name: 'Back to token' }).click();
     await patient.getByRole('link', { name: /Visit questionnaire/ }).click();
@@ -454,7 +469,9 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
             if (method !== 'eth_signTypedData_v4')
               throw Error('Unexpected request');
             return (
-              window as unknown as { demoSign: (raw: string) => Promise<string> }
+              window as unknown as {
+                demoSign: (raw: string) => Promise<string>;
+              }
             ).demoSign(params[1]!);
           },
         },
@@ -488,6 +505,18 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
       .getByRole('button', { name: 'Verify Chief complaint' })
       .click();
     await expect(review.getByText(/Original · Patient Reported/)).toBeVisible();
+    await expect(
+      review.getByLabel('Products or preparations', { exact: true }),
+    ).toHaveValue('Demo product K');
+    await review
+      .getByLabel('Products or preparations', { exact: true })
+      .fill('Reviewed product K');
+    await review
+      .getByRole('button', { name: 'Verify Products or preparations' })
+      .click();
+    await expect(
+      review.getByText('Original · Patient Reported: Demo product K'),
+    ).toBeVisible();
     await review.getByLabel('Assessment').fill('Synthetic assessment');
     await review.getByLabel('Follow-up').fill('Synthetic follow-up');
     await review.getByRole('button', { name: 'Save notes' }).click();
@@ -511,6 +540,9 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
         .getByRole('button', { name: 'Run anchoring now' })
         .click();
       await anchored;
+      await expect(
+        anchorAdmin.getByText('Private record anchors'),
+      ).toBeVisible();
     } finally {
       await anchorAdmin.close();
     }
@@ -529,6 +561,33 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     await expect(review).toHaveCount(0);
     await doctor.getByRole('button', { name: 'Closed', exact: true }).click();
     await expect(row.getByText('COMPLETED', { exact: true })).toBeVisible();
+    await patient.goto(exchangeUrl);
+    await expect(
+      patient.getByText('Reviewed product K', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      patient.getByText('Synthetic assessment', { exact: true }),
+    ).toBeVisible();
+    await quality(patient, 'exchange');
+    const download = patient.waitForEvent('download');
+    await patient.getByRole('button', { name: 'Download FHIR R4' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('demo-visit.fhir.json');
+    const data = JSON.parse(readFileSync(await file.path(), 'utf8'));
+    expect(data.resourceType).toBe('Bundle');
+    expect(data.entry[0].resource.identifier[0].value).toBe(sandbox);
+    expect(data.entry[1].resource.status).toBe('finished');
+    for (const value of [
+      '17 days',
+      'Demo product K',
+      'Reviewed product K',
+      'Synthetic assessment',
+      'Synthetic follow-up',
+    ])
+      expect(JSON.stringify(data)).toContain(value);
+    expect(JSON.stringify(data)).not.toMatch(
+      /GM-016|Synthetic staff review|Fictional corrected value/,
+    );
   } finally {
     await Promise.all([
       patient.close(),

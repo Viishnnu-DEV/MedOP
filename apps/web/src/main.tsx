@@ -61,6 +61,9 @@ const Permissions = lazy(async () => ({
 const Documents = lazy(async () => ({
   default: (await import('./pages/patient/Documents.js')).Documents,
 }));
+const Exchange = lazy(async () => ({
+  default: (await import('./pages/patient/Exchange.js')).Exchange,
+}));
 const Nurse = lazy(async () => ({
   default: (await import('./pages/nurse/Nurse.js')).Nurse,
 }));
@@ -245,6 +248,16 @@ function Site() {
               element={<Access key="register" register />}
             />
             <Route path="/desk" element={desk} />
+            <Route
+              path="/exchange/:id"
+              element={
+                u?.role === 'PATIENT' ? (
+                  <Exchange key={pathname} />
+                ) : (
+                  <Navigate to="/desk" replace />
+                )
+              }
+            />
             <Route
               path="/verify-visit/:id"
               element={
