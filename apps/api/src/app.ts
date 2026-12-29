@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import { env } from './config';
 import { errorHandler, HttpError } from './middleware/http';
 import { authRouter } from './modules/auth/router';
+import { wallet } from './modules/auth/wallet';
 import { directory } from './modules/hospitals/router';
 import { tokens } from './modules/tokens/router';
 import { queue } from './modules/queue/router';
@@ -36,6 +37,7 @@ app.use((req, _res, next) => {
   next();
 });
 app.use('/api/auth', authRouter);
+app.use('/api/wallet', wallet);
 app.use('/api/consents', consentRouter);
 app.use('/api/intake', intakeRouter);
 app.use('/api/visits', visitRouter);

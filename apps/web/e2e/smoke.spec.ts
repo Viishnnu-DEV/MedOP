@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { Wallet } from 'ethers';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { quality } from './quality';
@@ -429,7 +430,44 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     await room.getByRole('button', { name: 'Save vitals' }).click();
     await expect(room.getByText('70', { exact: true })).toBeVisible();
     await quality(nurse, 'vitals');
+    const signer = Wallet.createRandom();
+    await doctor.exposeFunction('demoSign', async (raw: string) => {
+      const { domain, types, message } = JSON.parse(raw);
+      delete types.EIP712Domain;
+      expect(raw).not.toMatch(
+        /Synthetic assessment|Synthetic follow-up|@demo.test|GM-016/,
+      );
+      return signer.signTypedData(domain, types, message);
+    });
+    await doctor.addInitScript((address) => {
+      Object.assign(window, {
+        ethereum: {
+          request: async ({
+            method,
+            params,
+          }: {
+            method: string;
+            params: string[];
+          }) => {
+            if (method === 'eth_chainId') return '0x7a69';
+            if (method === 'eth_requestAccounts') return [address];
+            if (method !== 'eth_signTypedData_v4')
+              throw Error('Unexpected request');
+            return (
+              window as unknown as { demoSign: (raw: string) => Promise<string> }
+            ).demoSign(params[1]!);
+          },
+        },
+      });
+    }, signer.address);
     await login(doctor, 'doctor.gm');
+    await doctor.goto('/profile');
+    await doctor.getByLabel('Current account password').fill('Demo@12345');
+    await doctor.getByRole('button', { name: 'Link demo wallet' }).click();
+    await expect(
+      doctor.getByText('Wallet linked', { exact: true }),
+    ).toBeVisible();
+    await doctor.goto('/desk');
     await doctor
       .getByRole('combobox', { name: 'Department', exact: true })
       .selectOption({ label: 'General Medicine' });
@@ -461,6 +499,32 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
     await review.evaluate((el) => el.scrollTo(0, 0));
     await quality(doctor, 'clinical-review');
     await reviewScan(doctor);
+    await review.getByRole('button', { name: 'Sign saved notes' }).click();
+    await expect(review.getByText(/Signature valid/)).toBeVisible();
+    const anchorAdmin = await browser.newPage();
+    try {
+      await login(anchorAdmin, 'admin');
+      const anchored = anchorAdmin.waitForResponse(
+        (r) => r.url().endsWith('/anchors/run') && r.status() === 200,
+      );
+      await anchorAdmin
+        .getByRole('button', { name: 'Run anchoring now' })
+        .click();
+      await anchored;
+    } finally {
+      await anchorAdmin.close();
+    }
+    await review
+      .getByRole('button', { name: 'Check doctor signature' })
+      .click();
+    await expect(review.getByText(/Signature valid · VERIFIED/)).toBeVisible();
+    await review
+      .getByRole('button', { name: 'Verify document integrity' })
+      .click();
+    await expect(
+      review.locator('.doc-detail').getByText('VERIFIED', { exact: true }),
+    ).toBeVisible();
+    await quality(doctor, 'signed-proof');
     await review.getByRole('button', { name: 'Complete visit' }).click();
     await expect(review).toHaveCount(0);
     await doctor.getByRole('button', { name: 'Closed', exact: true }).click();

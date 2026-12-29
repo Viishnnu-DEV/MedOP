@@ -155,6 +155,21 @@ it('keeps movement manual, scopes care, preserves the original record and verifi
     followUp: 'Synthetic B',
   }).expect(204);
   const chart = await read(d).expect(200);
+  const signaturePath = `/api/wallet/notes/${second.id}`;
+  await request(app).get(signaturePath).set(n).expect(403);
+  await request(app)
+    .post(signaturePath + '/challenge')
+    .set(p)
+    .send({ revision: 5 })
+    .expect(403);
+  await request(app)
+    .post(signaturePath + '/challenge')
+    .set(d)
+    .send({ revision: 4 })
+    .expect(409);
+  expect(
+    (await request(app).get(signaturePath).set(p).expect(200)).body,
+  ).toEqual({ verdict: 'UNSIGNED' });
   expect(chart.body.items).toContainEqual(
     expect.objectContaining({
       key: 'pulse',
@@ -175,6 +190,7 @@ it('keeps movement manual, scopes care, preserves the original record and verifi
     db.visitEntry.delete({ where: { id: rows[0]!.id } }),
   ).rejects.toThrow(/immutable/);
   await decide(2, 'CARE_TEAM', false);
+  await request(app).get(signaturePath).set(d).expect(403);
   await read(d).expect(403);
   await post(n, { ...vitals, revision: 5 }).expect(403);
   await status('COMPLETED');

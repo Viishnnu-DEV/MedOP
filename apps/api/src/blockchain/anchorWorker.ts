@@ -3,13 +3,14 @@ import { db } from '../db';
 import { merkle } from '../lib/merkle';
 import { chainClient, confirmations, type Chain } from './chainClient';
 import { changes } from '../realtime/events';
+import { documentHash } from '../modules/verify/private';
 import type { Prisma } from '@prisma/client';
 type Leaf = { id: string; event_hash: string };
 async function storeBatch(
   tx: Prisma.TransactionClient,
   chain: Chain,
   rows: Leaf[],
-  kind: 'queue' | 'consent',
+  kind: 'queue' | 'consent' | 'private',
 ) {
   if (!rows.length) return;
   const { root, proofs } = merkle(rows.map((e) => e.event_hash)),
@@ -26,15 +27,17 @@ async function storeBatch(
       contractAddress: chain.address,
     },
   });
-  if (kind === 'consent') {
-    await tx.consentProof.createMany({
+  if (kind !== 'queue') {
+    const payload = {
       data: rows.map((row, i) => ({
         recordId: row.id,
         batchId,
         leafIndex: i,
         merkleProof: proofs[i]!,
       })),
-    });
+    };
+    if (kind === 'private') await tx.privateProof.createMany(payload);
+    else await tx.consentProof.createMany(payload);
     return;
   }
   for (const [i, row] of rows.entries())
@@ -86,10 +89,40 @@ async function reserveConsent(chain: Chain, hospitalId?: string) {
     await storeBatch(tx, chain, rows, 'consent');
   });
 }
+async function reservePrivate(chain: Chain, hospitalId?: string) {
+  await db.$transaction(async (tx) => {
+    const [lock] = await tx.$queryRaw<
+      { ok: boolean }[]
+    >`SELECT pg_try_advisory_xact_lock(hashtext(current_schema()),hashtext('medichain-private')) AS ok`;
+    if (!lock?.ok) return;
+    // Backfill Phase 4 uploads in bounded chunks.
+    const old = await tx.visitDocument.findMany({
+      where: { commitment: null, token: { hospitalId } },
+      take: 4,
+      select: { id: true, envelope: true, metadata: true },
+    });
+    if (old.length)
+      await tx.privateCommitment.createMany({
+        data: old.map((d) => ({
+          documentId: d.id,
+          eventHash: documentHash(d),
+        })),
+      });
+    const rows = await tx.$queryRaw<Leaf[]>`WITH pending AS (
+ SELECT c.id,c.event_hash,c.created_at,t.hospital_id FROM private_commitments c
+ LEFT JOIN visit_documents d ON d.id=c.document_id LEFT JOIN visit_entries e ON e.id=c.entry_id
+ JOIN op_tokens t ON t.id=coalesce(d.token_id,e.token_id)
+ WHERE NOT EXISTS (SELECT 1 FROM private_proofs p WHERE p.record_id=c.id))
+ SELECT id,event_hash FROM pending WHERE hospital_id=coalesce(${hospitalId ?? null}::uuid,
+ (SELECT hospital_id FROM pending ORDER BY created_at,id LIMIT 1)) ORDER BY created_at,id LIMIT ${size()}`;
+    await storeBatch(tx, chain, rows, 'private');
+  });
+}
 export async function runAnchor(chain = chainClient(), hospitalId?: string) {
   if (!chain.address) return;
   await reserve(chain, hospitalId);
   await reserveConsent(chain, hospitalId);
+  await reservePrivate(chain, hospitalId);
   const candidates = await db.blockchainAnchor.findMany({
     where: {
       network: chain.network,
@@ -99,6 +132,18 @@ export async function runAnchor(chain = chainClient(), hospitalId?: string) {
       OR: [
         { events: { some: { token: { hospitalId } } } },
         { consentProofs: { some: { record: { hospitalId } } } },
+        {
+          privateProofs: {
+            some: {
+              record: {
+                OR: [
+                  { document: { token: { hospitalId } } },
+                  { entry: { token: { hospitalId } } },
+                ],
+              },
+            },
+          },
+        },
       ],
     },
     orderBy: { retryAt: 'asc' },
@@ -195,7 +240,8 @@ export function startWorker() {
       if (
         !threshold ||
         (await db.queueEvent.count({ where: { batchId: null } })) >= size() ||
-        (await db.consentRecord.count({ where: { proof: null } })) >= size()
+        (await db.consentRecord.count({ where: { proof: null } })) >= size() ||
+        (await db.privateCommitment.count({ where: { proof: null } })) >= size()
       )
         await runAnchor();
     } catch {
@@ -213,9 +259,11 @@ export function startWorker() {
   );
   changes.on('change', trigger);
   changes.on('consent', trigger);
+  changes.on('commitment', trigger);
   return () => {
     clearInterval(timer);
     changes.off('change', trigger);
     changes.off('consent', trigger);
+    changes.off('commitment', trigger);
   };
 }

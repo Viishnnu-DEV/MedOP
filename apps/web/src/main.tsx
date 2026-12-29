@@ -41,6 +41,7 @@ const Verify = lazy(async () => ({
   default: (await import('./pages/reception/Verify.js')).Verify,
 }));
 import { Info } from './components/common';
+import { WalletSettings, VerifyVisit } from './components/Wallet';
 import { DeskTitle, Icon, type IconName } from './components/Visual';
 import { api, useRead, type User } from './api/client';
 import './style.css';
@@ -245,6 +246,16 @@ function Site() {
             />
             <Route path="/desk" element={desk} />
             <Route
+              path="/verify-visit/:id"
+              element={
+                u?.role === 'PATIENT' ? (
+                  <VerifyVisit />
+                ) : (
+                  <Navigate to="/desk" />
+                )
+              }
+            />
+            <Route
               path="/intake/:id"
               element={
                 u?.role === 'PATIENT' ? (
@@ -315,6 +326,9 @@ function Site() {
                         </Link>
                       )}
                     </section>
+                    {(u.role === 'DOCTOR' || u.role === 'PATIENT') && (
+                      <WalletSettings doctor={u.role === 'DOCTOR'} />
+                    )}
                     {['ADMIN', 'AUDITOR'].includes(u.role) && (
                       <Factor active={u.totpActive} />
                     )}

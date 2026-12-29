@@ -109,6 +109,30 @@ export class AuthService {
       expiresAt: new Date(Date.now() + 604800000),
     };
   }
+  async issueWallet(tag: string) {
+    return db.$transaction(async (tx) => {
+      // Serialize session creation with unlink and its session revocation.
+      const [match] = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM users WHERE wallet_tag=${tag} FOR UPDATE`;
+      if (!match) throw new HttpError(403, 'FORBIDDEN', 'Permission denied.');
+      const user = await tx.user.findFirst({
+        where: {
+          id: match.id,
+          role: 'PATIENT',
+          isActive: true,
+          totpActive: false,
+        },
+        select: fields,
+      });
+      if (!user) throw new HttpError(403, 'FORBIDDEN', 'Permission denied.');
+      const tokens = this.credentials(user.id);
+      await tx.session.create({
+        data: this.sessionRow(user.id, tokens.refresh),
+      });
+      return { tokens, user };
+    });
+  }
   async issue(id: string, old?: string) {
     const tokens = this.credentials(id);
     await db.$transaction(async (tx) => {

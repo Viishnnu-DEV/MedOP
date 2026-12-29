@@ -70,6 +70,7 @@ model Hospital {
 }
 
 model User {
+  walletTag String? @unique @map("wallet_tag")
   patientNumbers HospitalPatient[]
   dependents Dependent[]
   totp String?
@@ -233,6 +234,7 @@ model IntakeAcknowledgement {
 }
 
 model VisitEntry {
+  signature PrivateCommitment?
   id String @id @default(uuid()) @db.Uuid
   tokenId String @map("token_id") @db.Uuid
   token OpToken @relation(fields:[tokenId], references:[id])
@@ -244,6 +246,7 @@ model VisitEntry {
 }
 
 model VisitDocument {
+  commitment PrivateCommitment?
   id String @id @default(uuid()) @db.Uuid
   tokenId String @map("token_id") @db.Uuid
   token OpToken @relation(fields:[tokenId],references:[id])
@@ -345,7 +348,30 @@ model QueueEvent {
   @@map("queue_events")
 }
 
+model PrivateCommitment {
+  id String @id @default(uuid()) @db.Uuid
+  documentId String? @unique @map("document_id") @db.Uuid
+  document VisitDocument? @relation(fields:[documentId],references:[id])
+  entryId String? @unique @map("entry_id") @db.Uuid
+  entry VisitEntry? @relation(fields:[entryId],references:[id])
+  envelope String?
+  eventHash String @unique @map("event_hash")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  proof PrivateProof?
+  @@map("private_commitments")
+}
+model PrivateProof {
+  recordId String @id @map("record_id") @db.Uuid
+  record PrivateCommitment @relation(fields:[recordId],references:[id])
+  batchId String @map("batch_id")
+  anchor BlockchainAnchor @relation(fields:[batchId],references:[batchId])
+  leafIndex Int @map("leaf_index")
+  merkleProof Json @map("merkle_proof")
+  @@unique([batchId,leafIndex])
+  @@map("private_proofs")
+}
 model BlockchainAnchor {
+  privateProofs PrivateProof[]
   consentProofs ConsentProof[]
   id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batchId         String       @unique @map("batch_id")

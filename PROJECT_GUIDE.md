@@ -172,6 +172,7 @@ Read `apps/api/prisma/schema.prisma` together with the SQL migrations. Prisma mo
 | `DepartmentCounter`, `OpToken` | Department/date counter, sequence, status, QR digest, expiry and operational flags |
 | `VisitEntry` | Encrypted append-only measurements, manual escalation reasons, doctor reviews and notes |
 | `VisitDocument`, `DocumentEntry` | Encrypted scan bytes and metadata, plus append-only extraction results and one doctor correction per field |
+| `PrivateCommitment`, `PrivateProof` | Version 4 encrypted record commitments and immutable Merkle paths, separate from public queue events |
 | `Dependent`, `Notice` | Owner-scoped aliases and fixed notification messages |
 | `ConsentRecord`, `NurseAssignment` | Encrypted v2 decisions and explicit department assignments |
 | `QueueEvent`, `BlockchainAnchor` | Append-only history, event digests, proofs and batch submission state |
@@ -230,6 +231,8 @@ All routes below are relative to `/api`. JSON writes require `Content-Type: appl
 | `GET /intake/alerts`, `POST /intake/alerts/:id/acknowledge` | Assigned nurse or doctor: read permitted alerts or acknowledge one |
 | `GET /visits/:departmentId/:number?date=YYYY-MM-DD`, `POST` at the same URL | Assigned staff: private visit view and revision-checked actions. Nurses record vitals; doctors verify and record notes in consultation. |
 | `GET/POST /documents/:tokenId`, `GET /documents/:tokenId/:id`, `POST …/extract`, `POST …/review` | Patient: store and read own scans under `DOCUMENTS`/`EXTRACTION`. Doctor: view and correct extracted values during consultation. |
+| `GET /documents/:tokenId/:id/proof` | Check the encrypted scan commitment and its Merkle path against the configured chain. |
+| `POST /wallet/link`, `POST /wallet/login`, `GET/POST /wallet/notes/:tokenId` | Optional patient sign-in and doctor signatures. Signing requests first obtain typed data from the corresponding `/challenge` endpoint. See [the demo](docs/DEMO.md#phase-5--private-verification). |
 | `GET`, `POST /me/dependents` | Read or create owned aliases |
 | `POST /tokens`, `GET /tokens/:id` | Issue and retrieve a scoped ticket |
 | `POST /tokens/:id/qr/regenerate`, `/tokens/verify` | Rotate and verify opaque reference |

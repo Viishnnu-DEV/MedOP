@@ -6,6 +6,7 @@ import { api } from '../api/client';
 import { useOnline } from '../components/useOnline';
 import { Modal } from '../components/ui';
 import { DocumentSection } from './patient/Documents';
+import { Proof } from '../components/Wallet';
 import './visit.css';
 
 type Props = { department: string; number: string; doctorToken?: string };
@@ -334,6 +335,14 @@ function Workspace({
             </div>
             <button>Save notes</button>
           </form>
+        )}
+        {editable && view.assessment && (
+          <Proof
+            key={view.revision}
+            revision={view.revision}
+            path={`/wallet/notes/${doctorToken}`}
+            label="Check doctor signature"
+          />
         )}
         {doctorToken && (
           <details className="doc-attach">

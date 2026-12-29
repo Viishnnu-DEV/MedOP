@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 5 private verification
+
+`private_commitments` holds v4 commitments for two kinds of immutable records. A scan commits to the encrypted metadata and original encrypted bytes. A signed note commits to the encrypted note digest and encrypted signature envelope. The worker also imports pre-Phase-5 scans in small batches. Private batches are scoped to a hospital, reserved under a transaction-scoped advisory lock and processed through the existing sorted-pair Merkle and confirmation/retry pipeline. The immutable sibling paths live in `private_proofs`. Queue v1, consent v2 and order-adjustment v3 serializers remain independent. No contract change.
+
+`GET /api/documents/:tokenId/:id/proof` recomputes the stored scan commitment after checking document access. `GET /api/wallet/notes/:tokenId` checks the latest saved note during consultation, validates the linked signer's EIP-712 signature and separately checks the Merkle path and contract. Verification is server-mediated. It does not authenticate an arbitrary external file or certify medical accuracy.
+
+Wallet actions use a one-use, two-minute challenge bound to action, origin, chain and server-side account context for authenticated actions. `POST /api/wallet/{link,login,notes/:tokenId}/challenge` prepares typed data; POST to the corresponding action consumes it. A link needs the account password. Only active patients without TOTP may log in by wallet. Doctor signatures require current assignment, permission, authorship, an active consultation and the same saved note at submission. Signing is optional.
+
 ## Phase 4 documents and extraction
 
 `POST /api/documents/:tokenId?kind=…` accepts a raw `image/png` or `image/jpeg` body of at most 2 MB. `GET`, `GET /:id`, `POST /:id/extract` and `POST /:id/review` follow. Every route takes a `tokenId` (never a document id alone), locks the token with `FOR SHARE` in the same order as the state machine, then calls `requireConsent` in that transaction: `DOCUMENTS` for the patient or assigned doctor, plus `CARE_TEAM` for staff, plus `EXTRACTION` for text reading. Only `PATIENT` may upload or extract and only `DOCTOR` may review.
@@ -8,7 +16,7 @@ Uploads are validated by decoding with `sharp` (12-megapixel cap, `failOn: 'warn
 
 Extraction runs through an `ExtractionAdapter`. The offline adapter allow-lists the three bundled synthetic samples by SHA-256 and returns two labelled regions with a confidence value; an unknown fingerprint returns one blank field, never invented text. The result is written as `document_entries` field `-1` in its own transaction after re-checking consent, so a withdrawal that lands during extraction prevents the save. Doctors then append verified values as fields `0…n`.
 
-The preview returned to the browser is the re-encoded JPEG, so no original upload ever round-trips. Field outlines are drawn client-side from normalised `[x, y, w, h]` regions. Documents are not part of queue events, Merkle batches or receipts.
+The preview returned to the browser is the re-encoded JPEG. Field outlines are drawn client-side from normalised `[x, y, w, h]` regions. Document contents never enter queue events or receipts. Phase 5 batches encrypted-record commitments separately.
 
 ## Phase 3 staff workspaces
 

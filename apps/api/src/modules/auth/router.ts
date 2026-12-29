@@ -23,7 +23,10 @@ const options = {
   sameSite: 'lax',
   path: '/',
 } as const;
-function cookies(res: Response, tokens: { access: string; refresh: string }) {
+export function cookies(
+  res: Response,
+  tokens: { access: string; refresh: string },
+) {
   res.cookie('access', tokens.access, { ...options, maxAge: 600000 });
   res.cookie('refresh', tokens.refresh, { ...options, maxAge: 604800000 });
 }

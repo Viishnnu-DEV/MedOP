@@ -55,9 +55,17 @@ export async function quality(page: Page, label: string) {
       animations: 'disabled' as const,
       style: '.foil img{filter:blur(8px)}',
     };
-    if (['vitals', 'clinical-review', 'document-review'].includes(label)) {
+    if (
+      ['vitals', 'clinical-review', 'document-review', 'signed-proof'].includes(
+        label,
+      )
+    ) {
       const dialog = page.getByRole('dialog');
-      if (label === 'document-review')
+      if (label === 'signed-proof')
+        await dialog
+          .getByText(/Signature valid · VERIFIED/)
+          .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      else if (label === 'document-review')
         await dialog
           .locator('.doc-detail')
           .evaluate((el) => el.scrollIntoView({ block: 'center' }));

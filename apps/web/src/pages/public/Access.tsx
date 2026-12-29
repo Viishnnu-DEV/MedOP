@@ -43,6 +43,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, type User } from '../../api/client';
 import { Field, values, Info } from '../../components/common';
 import { AccessArtwork } from '../../components/AccessArtwork';
+import { WalletLogin } from '../../components/Wallet';
 export function Access({ register = false }: { register?: boolean }) {
   const go = useNavigate(),
     qc = useQueryClient();
@@ -146,6 +147,7 @@ export function Access({ register = false }: { register?: boolean }) {
           </button>
           <Info error={login.error} />
         </form>
+        {!register && <WalletLogin />}
         <p>
           {tr(register ? 'Already registered?' : 'New patient?')}{' '}
           <Link to={register ? '/login' : '/register'}>

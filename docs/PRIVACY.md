@@ -1,5 +1,11 @@
 # Data boundaries and retention
 
+## Phase 5 wallets and commitments
+
+The API stores a keyed wallet lookup tag and encrypts doctor signature material. A signature can reveal a wallet address after decryption. The wallet sees the app origin and signing action; it receives an opaque digest for notes, never the notes or a patient identifier. Wallet providers may record metadata. Use separate synthetic accounts. Link and unlink require a password; no seed phrases or wallet private keys are collected. The prototype uses a domain-separated HMAC with the local JWT secret; changing that secret requires a migration for links and historical signer checks.
+
+Document and signature commitments cover randomized encrypted records. The contract sees only random batch IDs and roots, plus ordinary transaction metadata such as the backend sender and timestamp. A pre-existing scan first committed during upgrade has evidence only from that point forward. Withdrawal restricts access, not past commitments. Public receipts omit private proofs.
+
 ## Phase 4 stored scans
 
 Use fictional scans only. The server validates image format, not whether content is synthetic. Original bytes (including embedded metadata), type, extracted values, corrections and reviewer identity are encrypted. Approximate size, record links and timestamps remain observable. Only a re-encoded preview is returned. Access requires an active visit and document permission; assigned doctors also need care-team permission. Nurses cannot open scans. No document data enters queue payloads, realtime messages, public receipts or the blockchain.

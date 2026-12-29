@@ -1,5 +1,11 @@
 # MediChain OP — project status and handover
 
+## 29 December 2026 · MEDRECALL Phase 5 review
+
+[Wallet and proof demo](docs/DEMO.md#phase-5--private-verification) · [Screens](docs/screens/README.md). Optional patient wallet login, password-confirmed linking and unlinking, EIP-712 doctor note signatures, document integrity and private verification use the existing local root contract. Historical queue and consent verification remain separate.
+
+`npm run ci` passed 40 API tests, five Playwright workflows, six contract tests and one shared test. Playwright used a simulated injected provider with an ephemeral signing key, actual typed signatures and local Hardhat confirmation for both private proofs. No real extension or public testnet deployment was tested. The production web build passed with a large chunk warning. After tightening session issuance against concurrent unlink, lint, type checking and the API test command exited successfully. Local login returned 200; database and chain reported up. Phase 6 remains open.
+
 ## 29 December 2026 · MEDRECALL Phase 4 review
 
 [Document walkthrough](docs/DEMO.md) · [Screens](docs/screens/README.md). Private uploads, encrypted originals, permission checks, re-encoded previews and doctor corrections are implemented. The offline reader matches three synthetic fixtures; confidence is simulated. Unknown files require manual review. No general OCR provider or document anchoring yet.

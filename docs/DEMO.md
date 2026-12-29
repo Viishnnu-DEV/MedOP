@@ -1,5 +1,13 @@
 # Demonstrate one outpatient visit
 
+## Phase 5 · Private verification
+
+1. Open the exact configured app origin, normally `http://localhost:5173`. Use an injected EVM wallet with a separate fictional test account on chain 31337 (`http://127.0.0.1:8545`). Signing requires no funds. Never use a funded wallet or the backend anchor signer.
+2. As the doctor, open Profile, enter the account password, choose **Link demo wallet**, and sign the link challenge. Patients can use a different wallet to link, log out and try **Patient wallet sign-in**. Unlinking invalidates existing sessions.
+3. Follow Phase 4 and Phase 3 through **Save notes**, leaving the consultation open. Select **Sign saved notes** and confirm the EIP-712 prompt. It contains an opaque digest, action, app origin, expiry and nonce. The latest saved note is signed; edits must be saved and signed again.
+4. In a separate admin session choose **Run anchoring now**. In the doctor dialog choose **Check doctor signature** and under the scan choose **Verify document integrity**. Expand **Proof details** to compare the batch root with the contract root. As the patient open **Verify visit** from the active consultation ticket. The consent history still has its own **Verify record** action.
+5. Pending means confirmation is outstanding. A flagged result needs investigation. A chain outage can prevent verification while queue operations continue. Local Hardhat history can disappear on restart. Complete the visit after checking the proofs; these clinical screens require an active visit.
+
 ## Phase 4 · Documents and extraction
 
 1. Sign in as `patient.a@demo.test` with a General Medicine token active. Under **Manage permissions** allow **Document storage**, then **Read text from documents**. To use the doctor's combined visit dialog, also allow **Visit questionnaire** and **Care team access**.

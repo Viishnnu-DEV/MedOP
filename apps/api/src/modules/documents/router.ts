@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { documentHash, privateVerdict } from '../verify/private';
+import { changes } from '../../realtime/events';
 import { raw, Router } from 'express';
 import { z } from 'zod';
 import type { Prisma, VisitDocument } from '@prisma/client';
@@ -176,7 +178,7 @@ export function createDocuments(adapter: ExtractionAdapter) {
           );
         const row = { id: randomUUID(), tokenId, createdAt: new Date() };
         const ctx = { ...row, step: 0 };
-        await tx.visitDocument.create({
+        const saved = await tx.visitDocument.create({
           data: {
             ...row,
             metadata: seal(ctx, 'file-meta', {
@@ -185,11 +187,38 @@ export function createDocuments(adapter: ExtractionAdapter) {
             }),
             envelope: seal(ctx, 'file', { base64: input.toString('base64') }),
           },
-          select: { id: true },
+          select: { metadata: true, envelope: true },
+        });
+        await tx.privateCommitment.create({
+          data: { documentId: row.id, eventHash: documentHash(saved) },
         });
         return row.id;
       });
+      changes.emit('commitment');
       res.status(201).json({ id });
+    },
+  );
+  router.get(
+    `${detail}/proof`,
+    limit(60),
+    validate(undefined, file),
+    async (_req, res) => {
+      const { tokenId, id } = res.locals.input.params;
+      const doc = await db.$transaction(async (tx) => {
+        await access(tx, res.locals.user, tokenId);
+        return tx.visitDocument.findFirst({
+          where: { id, tokenId },
+          include: {
+            commitment: { include: { proof: { include: { anchor: true } } } },
+          },
+        });
+      });
+      if (!doc) throw missing();
+      res.json(
+        doc.commitment
+          ? await privateVerdict(doc.commitment, documentHash(doc))
+          : { verdict: 'PENDING_ANCHOR' },
+      );
     },
   );
   router.get(detail, validate(undefined, file), async (_req, res) => {

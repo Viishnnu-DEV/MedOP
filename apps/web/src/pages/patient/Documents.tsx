@@ -9,6 +9,7 @@ import {
 } from '@medichain/shared';
 import { api } from '../../api/client';
 import '../visit.css';
+import { Proof } from '../../components/Wallet';
 import { DeskTitle } from '../../components/Visual';
 import { Button, EmptyState } from '../../components/ui';
 import { useOnline } from '../../components/useOnline';
@@ -313,6 +314,7 @@ function Detail({
         )}
       </figure>
       <div>
+        <Proof path={path + '/proof'} label="Verify document integrity" />
         {message && <p role="status">{message}</p>}
         {(extract.error || review.error) && (
           <p role="alert">

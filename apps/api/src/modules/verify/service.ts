@@ -87,7 +87,7 @@ export async function verifyConsent(
   };
 }
 
-async function verifyCommitment(
+export async function verifyCommitment(
   eventId: string,
   hash: string,
   stored: string,

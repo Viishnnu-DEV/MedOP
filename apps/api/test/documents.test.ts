@@ -100,6 +100,11 @@ it('stores private scans, extracts only allowed content, and keeps verification 
 
   const stored = await upload(p, 'Lab report', lab()).expect(201);
   const documentId: string = stored.body.id;
+  const proofUrl = `/api/documents/${token.id}/${documentId}/proof`;
+  const check = await request(app).get(proofUrl).set(p).expect(200);
+  expect(check.body.verdict).toBe('PENDING_ANCHOR');
+  expect(check.text).not.toMatch(/preview|glucose|Lab report|envelope/);
+  await request(app).get(proofUrl).set(n).expect(403);
   const wrongKind = await upload(p, 'Prescription', lab()).expect(201);
 
   // Bad input is rejected before anything is written.
@@ -236,6 +241,7 @@ it('stores private scans, extracts only allowed content, and keeps verification 
     .expect(200);
   expect(view.body.fields).toBeNull();
   await grant('DOCUMENTS', 4, false);
+  await request(app).get(proofUrl).set(d).expect(403);
   await upload(p, 'Lab report', prescription()).expect(403);
   await request(app).get(`/api/documents/${token.id}`).set(p).expect(403);
 }, 30000);
