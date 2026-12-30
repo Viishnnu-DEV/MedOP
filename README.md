@@ -6,6 +6,8 @@ Use synthetic data only. With Node 20+, Docker Desktop and the repository depend
 
 For a returning patient, print the generated `demo-card.html` at the repository root. Scan it or enter its ID, then enter **1994**. The seed includes a verified synthetic earlier visit. For a new patient, use a fictional ten-digit number and consistent age/year. The card QR and OP ticket QR are separate.
 
+`npm run demo:cards` regenerates `demo-patients.html` — a printable sheet of five synthetic patient ID cards (English, Tamil, Malayalam and Hindi names, plus the seeded returning patient) with each card's QR, ID and birth year. Each card already has one verified earlier visit, so scanning it opens the returning-patient change check.
+
 See [the current walkthrough](docs/ONE.md). The older workflows below remain in source but are hidden from the current app.
 
 ## Historical project guide

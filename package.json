@@ -2,14 +2,20 @@
   "name": "medichain-op",
   "private": true,
   "version": "0.1.0",
-  "engines": { "node": "20.x" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": "20.x"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "demo:reset": "node scripts/dev.mjs --reset",
     "db:up": "docker compose up -d --wait postgres",
     "db:migrate": "prisma migrate dev --schema apps/api/prisma/schema.prisma",
     "db:seed": "tsx apps/api/prisma/seed.ts",
+    "demo:cards": "tsx apps/api/prisma/demo-patients.ts",
     "chain:node": "npm run node -w @medichain/contracts",
     "chain:deploy": "npm run deploy -w @medichain/contracts",
     "chain:deploy:amoy": "npm run deploy:amoy -w @medichain/contracts",

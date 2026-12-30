@@ -12,3 +12,4 @@ playwright-report/
 *.log
 *.tsbuildinfo
 demo-card.html
+demo-patients.html
