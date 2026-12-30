@@ -71,9 +71,9 @@ The contract `packages/contracts/contracts/OPQueueAudit.sol` stores only random 
    ```bash
    npm ci && npx prisma generate --schema apps/api/prisma/schema.prisma
    ```
-5. Set the **Start Command** (runs migrations, optionally seeds the demo doctor when `ALLOW_DEMO_SEED=true`, and starts the Express API + Socket.IO + built-in blockchain anchor worker):
+5. Set the **Start Command** (runs migrations, seeds the demo doctor when `ALLOW_DEMO_SEED=true`, and starts the Express API + Socket.IO + built-in blockchain anchor worker):
    ```bash
-   npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && npx tsx apps/api/prisma/seed.ts && DATABASE_URL="$APP_DATABASE_URL" npm run start -w @medichain/api
+   npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && npx tsx apps/api/prisma/seed.ts && DATABASE_URL="${APP_DATABASE_URL:-$DATABASE_URL}" npm run start -w @medichain/api
    ```
    *(Remove `&& npx tsx apps/api/prisma/seed.ts` after the first successful boot if you do not want seeding to run on every restart. The anchor worker starts automatically inside `apps/api/src/index.ts` via `startWorker()`.)*
 6. Set **Health Check Path** to `/api/health`.

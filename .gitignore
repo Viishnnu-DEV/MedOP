@@ -23,3 +23,4 @@ reference/
 *.tsbuildinfo
 demo-card.html
 demo-patients.html
+.neon
