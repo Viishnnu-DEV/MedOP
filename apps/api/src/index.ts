@@ -10,4 +10,7 @@ setInterval(clean, 60000).unref();
 const server = createServer(app);
 realtime(server);
 startWorker();
-server.listen(Number(process.env.PORT ?? 4000), '127.0.0.1');
+server.listen(
+  Number(process.env.PORT ?? 4000),
+  process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'),
+);

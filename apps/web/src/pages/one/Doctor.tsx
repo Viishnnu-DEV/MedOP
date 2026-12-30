@@ -245,7 +245,7 @@ function Desk({ dept, audio }: { dept: Dept; audio?: AudioContext }) {
   const query = useQuery({
     queryKey: [path],
     queryFn: () => api<Row[]>(path),
-    refetchInterval: 3000,
+    refetchInterval: 10000,
     retry: false,
   });
   useLive(undefined, dept.id);

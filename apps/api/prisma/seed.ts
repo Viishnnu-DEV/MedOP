@@ -12,11 +12,15 @@ import { resolve } from 'node:path';
 const db = new PrismaClient();
 async function seed() {
   const host = new URL(process.env.DATABASE_URL ?? '').hostname;
+  const allowRemote = process.env.ALLOW_DEMO_SEED === 'true';
   if (
-    process.env.NODE_ENV === 'production' ||
-    !['localhost', '127.0.0.1'].includes(host)
+    !allowRemote &&
+    (process.env.NODE_ENV === 'production' ||
+      !['localhost', '127.0.0.1'].includes(host))
   ) {
-    throw Error('Demo seed requires a local development database.');
+    throw Error(
+      'Demo seed requires a local development database (or ALLOW_DEMO_SEED=true for a public demo).',
+    );
   }
   const hospitalId = '2e75f533-4188-4adb-b956-5bc2ac94024a';
   const demoDoctorEmail = (

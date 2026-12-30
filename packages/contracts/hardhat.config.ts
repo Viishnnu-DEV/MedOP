@@ -24,6 +24,13 @@ const config: HardhatUserConfig = {
         ? [process.env.AMOY_DEPLOYER_KEY]
         : [],
     },
+    sepolia: {
+      chainId: 11155111,
+      url: process.env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com',
+      accounts: process.env.SEPOLIA_DEPLOYER_KEY
+        ? [process.env.SEPOLIA_DEPLOYER_KEY]
+        : [],
+    },
   },
 };
 export default config;

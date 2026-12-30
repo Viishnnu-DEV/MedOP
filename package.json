@@ -19,6 +19,7 @@
     "chain:node": "npm run node -w @medichain/contracts",
     "chain:deploy": "npm run deploy -w @medichain/contracts",
     "chain:deploy:amoy": "npm run deploy:amoy -w @medichain/contracts",
+    "chain:deploy:sepolia": "npm run deploy:sepolia -w @medichain/contracts",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
