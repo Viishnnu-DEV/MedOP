@@ -21,12 +21,18 @@ import { visitRouter } from './modules/visits/router';
 import { exchangeRouter } from './modules/visits/exchange';
 import { documentRouter } from './modules/documents/router';
 import { simpleRouter } from './modules/intake/simple';
+import { kiosk } from './modules/one/kiosk';
+import { doctor } from './modules/one/doctor';
+import { speech } from './modules/one/speech';
 export const app = express();
 app.disable('x-powered-by');
 app.use(
   helmet(),
   cors({ origin: env.CORS_ORIGIN, credentials: true }),
-  express.json({ limit: '16kb' }),
+  (req, res, next) =>
+    express.json({
+      limit: req.path === '/api/one/speech/hear' ? '512kb' : '16kb',
+    })(req, res, next),
   cookieParser(),
 );
 app.use((req, _res, next) => {
@@ -39,6 +45,13 @@ app.use((req, _res, next) => {
   next();
 });
 app.use('/api/auth', authRouter);
+app.use('/api/one', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+app.use('/api/one/speech', speech);
+app.use('/api/one/kiosk', kiosk);
+app.use('/api/one/doctor', doctor);
 app.use('/api/wallet', wallet);
 app.use('/api/consents', consentRouter);
 app.use('/api/intake', intakeRouter);

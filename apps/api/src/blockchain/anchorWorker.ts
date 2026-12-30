@@ -260,7 +260,10 @@ export function startWorker() {
   changes.on('change', trigger);
   changes.on('consent', trigger);
   changes.on('commitment', trigger);
+  const chart = () => void run();
+  changes.on('chart', chart);
   return () => {
+    changes.off('chart', chart);
     clearInterval(timer);
     changes.off('change', trigger);
     changes.off('consent', trigger);

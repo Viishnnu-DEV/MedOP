@@ -4,6 +4,10 @@ import type { Role } from '@medichain/shared';
 import argon2 from 'argon2';
 import { append } from '../src/modules/audit/append';
 import { randomBytes } from 'node:crypto';
+import { makeCard, saveChart } from '../src/modules/one/storage';
+import QRCode from 'qrcode';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const db = new PrismaClient();
 async function seed() {
@@ -87,6 +91,88 @@ async function seed() {
           update: {},
           create: { userId: user.id, departmentId },
         });
+    }
+    const person = {
+      name: 'Demo Mira',
+      year: 1994,
+      age: new Date().getFullYear() - 1994,
+      mobile: '0000000098',
+      gender: 'female',
+    };
+    const sample = makeCard(person);
+    const card = await tx.hospitalCard.upsert({
+      where: { lookup: sample.lookup },
+      create: sample,
+      update: {},
+    });
+    if (!(await tx.verifiedRecord.count({ where: { cardId: card.id } }))) {
+      const date = new Date(+serviceDate - 86400000);
+      const doctor = await tx.user.findUniqueOrThrow({
+        where: { email: 'doctor.gm@demo.test' },
+      });
+      const patient = await tx.user.upsert({
+        where: { email: 'returning@one.invalid' },
+        create: {
+          email: 'returning@one.invalid',
+          displayName: 'Guest',
+          passwordHash: await argon2.hash(randomBytes(32)),
+        },
+        update: {},
+      });
+      const { lastNumber: sequence } = await tx.departmentCounter.upsert({
+        where: {
+          departmentId_serviceDate: { departmentId, serviceDate: date },
+        },
+        create: { departmentId, serviceDate: date, lastNumber: 1 },
+        update: { lastNumber: { increment: 1 } },
+      });
+      const t = await tx.opToken.create({
+        data: {
+          departmentId,
+          hospitalId,
+          serviceDate: date,
+          createdAt: date,
+          patientId: patient.id,
+          sequence,
+          tokenNumber: `GM-${String(sequence).padStart(3, '0')}`,
+          status: 'COMPLETED',
+          qrExpiresAt: date,
+          qrReferenceHash: randomBytes(32).toString('hex'),
+        },
+      });
+      await saveChart(
+        tx,
+        t.id,
+        card.id,
+        doctor.id,
+        {
+          name: person.name,
+          age: person.age,
+          code: card.code,
+          lang: 'en',
+          alerts: [],
+          submitted: true,
+          notes: 'Synthetic earlier visit',
+          version: 0,
+          lines: [
+            {
+              question: 'Problem',
+              key: 'problem',
+              english: 'Headache',
+              original: 'Headache',
+              translated: false,
+            },
+          ],
+        },
+        date,
+      );
+    }
+    if (!process.env.E2E_SCHEMA && process.env.NODE_ENV !== 'test') {
+      const qr = await QRCode.toDataURL(card.code, { width: 360 });
+      writeFileSync(
+        resolve(__dirname, '../../../demo-card.html'),
+        `<!doctype html><title>Demo MediChain card</title><main style="text-align:center;font:24px system-ui;color:#005951"><h1>MediChain ID · Demo</h1><img src="${qr}" alt="MediChain ID"><p>${card.code}</p><button onclick="print()">Print card</button></main>`,
+      );
     }
     const d = await tx.department.findUniqueOrThrow({
       where: { hospitalId_code: { hospitalId, code: 'CARD' } },
