@@ -78,6 +78,9 @@ function aad(row: Context, kind: string) {
   );
 }
 type EnvelopeKind =
+  | 'hospital-card'
+  | 'kiosk-draft'
+  | 'verified-chart'
   | 'form-salt'
   | 'signature'
   | 'answer'

@@ -233,7 +233,42 @@ model IntakeAcknowledgement {
   @@map("intake_acknowledgements")
 }
 
+model HospitalCard {
+  id String @id @db.Uuid
+  hospitalId String @map("hospital_id") @db.Uuid
+  code String @unique
+  lookup String @unique
+  envelope String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  drafts KioskDraft[]
+  records VerifiedRecord[]
+  @@map("hospital_cards")
+}
+model KioskDraft {
+  id String @id @db.Uuid
+  cardId String @map("card_id") @db.Uuid
+  card HospitalCard @relation(fields:[cardId], references:[id])
+  tokenId String? @unique @map("token_id") @db.Uuid
+  token OpToken? @relation(fields:[tokenId],references:[id])
+  session String? @unique
+  revision Int @default(0)
+  envelope String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  @@index([expiresAt])
+  @@map("kiosk_drafts")
+}
+model VerifiedRecord {
+  entryId String @id @map("entry_id") @db.Uuid
+  entry VisitEntry @relation(fields:[entryId],references:[id])
+  cardId String @map("card_id") @db.Uuid
+  card HospitalCard @relation(fields:[cardId],references:[id])
+  version Int
+  @@index([cardId])
+  @@map("verified_records")
+}
 model VisitEntry {
+  verifiedRecord VerifiedRecord?
   signature PrivateCommitment?
   id String @id @default(uuid()) @db.Uuid
   tokenId String @map("token_id") @db.Uuid
@@ -270,6 +305,7 @@ model DocumentEntry {
 }
 
 model OpToken {
+  kioskDraft KioskDraft?
   documents VisitDocument[]
   entries VisitEntry[]
   escalatedAt DateTime? @map("escalated_at") @db.Timestamptz(3)

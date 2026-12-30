@@ -1,0 +1,300 @@
+{
+  "questions": [
+    {
+      "id": "problem",
+      "type": "many",
+      "options": [
+        "fever",
+        "cough",
+        "chest",
+        "breath",
+        "stomach",
+        "head",
+        "injury",
+        "other"
+      ],
+      "urgent": ["chest"]
+    },
+    {
+      "id": "danger",
+      "type": "many",
+      "options": [
+        "chest",
+        "hard",
+        "face",
+        "arm",
+        "speech",
+        "heavy",
+        "faint",
+        "none"
+      ],
+      "urgent": ["chest", "hard", "face", "arm", "speech", "heavy", "faint"]
+    },
+    { "id": "describe", "type": "text", "for": ["other", "injury"] },
+    {
+      "id": "days",
+      "type": "days",
+      "for": ["fever", "cough", "stomach", "head"]
+    },
+    {
+      "id": "since",
+      "type": "text",
+      "for": ["chest", "breath", "injury", "other"],
+      "unless": "days"
+    },
+    { "id": "where", "type": "text", "for": ["chest", "stomach"] },
+    { "id": "temp", "type": "temperature", "for": ["fever"] },
+    {
+      "id": "feverSigns",
+      "type": "many",
+      "for": ["fever"],
+      "options": ["chills", "rash", "neck", "confusion", "none"],
+      "urgent": ["neck", "confusion"]
+    },
+    {
+      "id": "coughSigns",
+      "type": "many",
+      "for": ["cough"],
+      "options": ["phlegm", "blood", "breath", "none"],
+      "urgent": ["blood"]
+    },
+    {
+      "id": "chestSigns",
+      "type": "many",
+      "for": ["chest"],
+      "options": ["spread", "sweat", "none"]
+    },
+    {
+      "id": "sentence",
+      "type": "choice",
+      "for": ["breath"],
+      "options": ["yes", "no"],
+      "urgent": ["no"]
+    },
+    {
+      "id": "stomachSigns",
+      "type": "many",
+      "for": ["stomach"],
+      "options": ["vomit", "red", "severe", "none"],
+      "urgent": ["red", "severe"]
+    },
+    {
+      "id": "headSigns",
+      "type": "many",
+      "for": ["head"],
+      "options": ["sudden", "vision", "none"],
+      "urgent": ["sudden"]
+    },
+    {
+      "id": "injurySigns",
+      "type": "many",
+      "for": ["injury"],
+      "options": ["bleeding", "passed", "none"],
+      "urgent": ["passed"]
+    },
+    { "id": "pain", "type": "scale", "for": ["other"] },
+    {
+      "id": "worse",
+      "type": "choice",
+      "for": ["other"],
+      "options": ["yes", "no"]
+    },
+    { "id": "history", "type": "text" },
+    { "id": "medicines", "type": "text" },
+    { "id": "allergies", "type": "text" }
+  ],
+  "labels": {
+    "problem": [
+      "What is your problem today?",
+      "இன்று உங்களுக்கு என்ன பிரச்சனை?",
+      "ഇന്ന് എന്താണ് പ്രശ്നം?",
+      "आज आपको क्या परेशानी है?"
+    ],
+    "danger": [
+      "Do you have any of these now?",
+      "இப்போது இவற்றில் ஏதேனும் உள்ளதா?",
+      "ഇപ്പോൾ ഇവയിൽ എന്തെങ്കിലും ഉണ്ടോ?",
+      "क्या अभी इनमें से कुछ है?"
+    ],
+    "fever": ["Fever", "காய்ச்சல்", "പനി", "बुखार"],
+    "cough": [
+      "Cough or cold",
+      "இருமல் அல்லது சளி",
+      "ചുമ അല്ലെങ്കിൽ ജലദോഷം",
+      "खाँसी या जुकाम"
+    ],
+    "chest": ["Chest pain", "நெஞ்சு வலி", "നെഞ്ചുവേദന", "सीने में दर्द"],
+    "breath": [
+      "Breathing difficulty",
+      "மூச்சுத் திணறல்",
+      "ശ്വാസതടസ്സം",
+      "साँस लेने में परेशानी"
+    ],
+    "stomach": ["Stomach pain", "வயிற்று வலி", "വയറുവേദന", "पेट में दर्द"],
+    "head": ["Headache", "தலைவலி", "തലവേദന", "सिरदर्द"],
+    "injury": ["Injury", "காயம்", "പരിക്ക്", "चोट"],
+    "other": ["Other", "மற்றவை", "മറ്റുള്ളവ", "अन्य"],
+    "hard": [
+      "Hard to breathe",
+      "மூச்சு விட மிகவும் கடினம்",
+      "ശ്വസിക്കാൻ വളരെ ബുദ്ധിമുട്ട്",
+      "साँस लेने में बहुत कठिनाई"
+    ],
+    "face": ["Face drooping", "முகம் கோணுதல்", "മുഖം തൂങ്ങുന്നു", "चेहरा लटकना"],
+    "arm": ["Weak arm", "கையில் பலவீனம்", "കൈക്ക് ബലക്കുറവ്", "हाथ में कमजोरी"],
+    "speech": [
+      "Trouble speaking",
+      "பேசுவதில் சிரமம்",
+      "സംസാരിക്കാൻ ബുദ്ധിമുട്ട്",
+      "बोलने में कठिनाई"
+    ],
+    "heavy": [
+      "Heavy bleeding",
+      "அதிக இரத்தப்போக்கு",
+      "കനത്ത രക്തസ്രാവം",
+      "बहुत खून बहना"
+    ],
+    "faint": ["Fainting", "மயக்கம்", "ബോധക്ഷയം", "बेहोशी"],
+    "none": ["None", "எதுவுமில்லை", "ഒന്നുമില്ല", "इनमें से कोई नहीं"],
+    "yes": ["Yes", "ஆம்", "അതെ", "हाँ"],
+    "no": ["No", "இல்லை", "ഇല്ല", "नहीं"],
+    "describe": ["What happened?", "என்ன நடந்தது?", "എന്താണ് സംഭവിച്ചത്?", "क्या हुआ?"],
+    "days": ["How many days?", "எத்தனை நாட்கள்?", "എത്ര ദിവസമായി?", "कितने दिनों से?"],
+    "since": [
+      "When did it start?",
+      "எப்போது தொடங்கியது?",
+      "എപ്പോൾ തുടങ്ങി?",
+      "कब शुरू हुआ?"
+    ],
+    "where": [
+      "Where does it hurt?",
+      "எங்கே வலிக்கிறது?",
+      "എവിടെയാണ് വേദന?",
+      "दर्द कहाँ है?"
+    ],
+    "temp": [
+      "Temperature in °C, if known?",
+      "தெரிந்தால் வெப்பநிலை °C?",
+      "അറിയാമെങ്കിൽ താപനില °C?",
+      "तापमान °C में, यदि पता है?"
+    ],
+    "unknown": ["Not sure", "தெரியவில்லை", "അറിയില്ല", "पता नहीं"],
+    "feverSigns": [
+      "Any of these with the fever?",
+      "காய்ச்சலுடன் இவற்றில் ஏதேனும் உள்ளதா?",
+      "പനിക്കൊപ്പം ഇവയുണ്ടോ?",
+      "बुखार के साथ इनमें से कुछ है?"
+    ],
+    "chills": ["Chills", "குளிர் நடுக்கம்", "വിറയൽ", "ठंड लगना"],
+    "rash": ["Rash", "தோல் தடிப்பு", "തൊലിപ്പുറത്ത് തിണർപ്പ്", "चकत्ते"],
+    "neck": ["Stiff neck", "கழுத்து விறைப்பு", "കഴുത്ത് മുറുക്കം", "गर्दन अकड़ना"],
+    "confusion": ["Confusion", "குழப்பம்", "ആശയക്കുഴപ്പം", "भ्रम"],
+    "coughSigns": [
+      "What comes with your cough?",
+      "இருமலுடன் என்ன உள்ளது?",
+      "ചുമയ്ക്കൊപ്പം എന്തുണ്ട്?",
+      "खाँसी के साथ क्या होता है?"
+    ],
+    "phlegm": ["Phlegm", "சளி", "കഫം", "बलगम"],
+    "blood": ["Coughing blood", "இரத்த இருமல்", "ചുമയിൽ രക്തം", "खाँसी में खून"],
+    "chestSigns": [
+      "What comes with the chest pain?",
+      "நெஞ்சு வலியுடன் என்ன உள்ளது?",
+      "നെഞ്ചുവേദനയ്ക്കൊപ്പം എന്തുണ്ട്?",
+      "सीने में दर्द के साथ क्या होता है?"
+    ],
+    "spread": [
+      "Spreads to arm or jaw",
+      "கை அல்லது தாடைக்கு பரவுகிறது",
+      "കൈയിലേക്കോ താടിയിലേക്കോ പടരുന്നു",
+      "बाँह या जबड़े तक दर्द"
+    ],
+    "sweat": ["Sweating", "வியர்வை", "വിയർപ്പ്", "पसीना"],
+    "sentence": [
+      "Can you speak a full sentence?",
+      "முழு வாக்கியம் பேச முடியுமா?",
+      "മുഴുവൻ വാചകം പറയാമോ?",
+      "क्या आप पूरा वाक्य बोल सकते हैं?"
+    ],
+    "stomachSigns": [
+      "Any of these with stomach pain?",
+      "வயிற்று வலியுடன் இவை உள்ளதா?",
+      "വയറുവേദനയ്ക്കൊപ്പം ഇവയുണ്ടോ?",
+      "पेट दर्द के साथ इनमें से कुछ है?"
+    ],
+    "vomit": ["Vomiting", "வாந்தி", "ഛർദ്ദി", "उल्टी"],
+    "red": [
+      "Blood in vomit or stool",
+      "வாந்தி அல்லது மலத்தில் இரத்தம்",
+      "ഛർദ്ദിയിലോ മലത്തിലോ രക്തം",
+      "उल्टी या मल में खून"
+    ],
+    "severe": [
+      "Sudden severe stomach pain",
+      "திடீர் கடுமையான வயிற்று வலி",
+      "പെട്ടെന്നുള്ള കഠിന വയറുവേദന",
+      "अचानक तेज पेट दर्द"
+    ],
+    "headSigns": [
+      "Any of these with your headache?",
+      "தலைவலியுடன் இவை உள்ளதா?",
+      "തലവേദനയ്ക്കൊപ്പം ഇവയുണ്ടോ?",
+      "सिरदर्द के साथ इनमें से कुछ है?"
+    ],
+    "sudden": [
+      "Sudden very severe headache",
+      "திடீர் மிகக் கடுமையான தலைவலி",
+      "പെട്ടെന്നുള്ള അതികഠിന തലവേദന",
+      "अचानक बहुत तेज सिरदर्द"
+    ],
+    "vision": [
+      "Vision change",
+      "பார்வையில் மாற்றம்",
+      "കാഴ്ചയിൽ മാറ്റം",
+      "दृष्टि में बदलाव"
+    ],
+    "injurySigns": [
+      "What happened after your injury?",
+      "காயத்திற்குப் பிறகு என்ன நடந்தது?",
+      "പരിക്കിന് ശേഷം എന്തു സംഭവിച്ചു?",
+      "चोट के बाद क्या हुआ?"
+    ],
+    "bleeding": ["Bleeding", "இரத்தப்போக்கு", "രക്തസ്രാവം", "खून बहना"],
+    "passed": [
+      "Fainted after injury",
+      "காயத்திற்குப் பிறகு மயக்கம்",
+      "പരിക്കിന് ശേഷം ബോധം പോയി",
+      "चोट के बाद बेहोशी"
+    ],
+    "pain": [
+      "How bad is it? 0 to 10",
+      "எவ்வளவு கடுமை? 0 முதல் 10",
+      "എത്ര കഠിനമാണ്? 0 മുതൽ 10",
+      "कितना तेज है? 0 से 10"
+    ],
+    "worse": [
+      "Is it getting worse?",
+      "மோசமாகிறதா?",
+      "കൂടിവരുന്നുണ്ടോ?",
+      "क्या यह बढ़ रहा है?"
+    ],
+    "history": [
+      "Previous illnesses?",
+      "முந்தைய நோய்கள்?",
+      "മുൻ രോഗങ്ങൾ?",
+      "पहले की बीमारियाँ?"
+    ],
+    "medicines": [
+      "What medicines do you take now?",
+      "இப்போது எடுக்கும் மருந்துகள்?",
+      "ഇപ്പോൾ കഴിക്കുന്ന മരുന്നുകൾ?",
+      "अभी कौन सी दवाएँ लेते हैं?"
+    ],
+    "allergies": [
+      "Any allergies?",
+      "ஒவ்வாமை உள்ளதா?",
+      "അലർജി ഉണ്ടോ?",
+      "कोई एलर्जी है?"
+    ]
+  }
+}

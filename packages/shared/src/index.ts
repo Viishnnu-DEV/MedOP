@@ -115,6 +115,7 @@ export const bodyAreas = [
 ] as const;
 // Ask the main problem before area and pain while retaining earlier question IDs.
 export const simpleSteps = [0, 1, 2, 3, 4, 7, 5, 6, 8, 9, 10] as const;
+export * from './clinic';
 export type IntakeProgress = {
   step: number;
   warning: boolean;

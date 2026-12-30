@@ -514,3 +514,13 @@ Extend the existing app with default mobile/kiosk guest check-in, combined conse
 immediate fixed-rule alerts, live doctor and nurse desks and salted form proofs
 through existing Merkle batches. Keep advanced features available but off by
 default. Preserve all safety, privacy, access, encryption and synthetic-only rules.
+
+## 25. MediChain One
+
+The approved two-user workflow supersedes conflicting feature and delivery rules.
+Complete all steps without approval pauses. Expose only the four-language voice
+and touch kiosk and the assigned doctor desk. Keep older screens in source.
+Use opaque patient cards, consent, encrypted expiring drafts, immediate fixed
+doctor alerts, manual audited movement, immutable doctor-verified versions and
+salted Merkle seals. Bhashini is backend-only; fall back to browser speech and
+touch. Never retain recordings. All privacy and safety rules remain in force.
