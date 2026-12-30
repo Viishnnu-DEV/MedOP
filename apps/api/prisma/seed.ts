@@ -19,9 +19,19 @@ async function seed() {
     throw Error('Demo seed requires a local development database.');
   }
   const hospitalId = '2e75f533-4188-4adb-b956-5bc2ac94024a';
+  const demoDoctorEmail = (
+    process.env.DEMO_DOCTOR_EMAIL || 'doctor.gm@demo.test'
+  )
+    .trim()
+    .toLowerCase();
+  const demoDoctorPass = process.env.DEMO_DOCTOR_PASSWORD || 'Demo@12345';
   const passwordHash = await argon2.hash('Demo@12345', {
     type: argon2.argon2id,
   });
+  const doctorHash =
+    demoDoctorPass === 'Demo@12345'
+      ? passwordHash
+      : await argon2.hash(demoDoctorPass, { type: argon2.argon2id });
   await db.$transaction(async (tx) => {
     await tx.hospital.upsert({
       where: { id: hospitalId },
@@ -65,15 +75,15 @@ async function seed() {
       auditor: 'AUDITOR',
     };
     for (const [alias, role] of Object.entries(accounts)) {
-      const email = `${alias}@demo.test`;
+      const email = alias === 'doctor.gm' ? demoDoctorEmail : `${alias}@demo.test`;
       const user = await tx.user.upsert({
         where: { email },
-        update: {},
+        update: role === 'DOCTOR' ? { passwordHash: doctorHash } : {},
         create: {
           email,
           displayName: `Demo ${alias}`,
           role,
-          passwordHash,
+          passwordHash: role === 'DOCTOR' ? doctorHash : passwordHash,
           ...(role === 'NURSE'
             ? { nurseAssignments: { create: { departmentId } } }
             : {}),
@@ -108,7 +118,7 @@ async function seed() {
     if (!(await tx.verifiedRecord.count({ where: { cardId: card.id } }))) {
       const date = new Date(+serviceDate - 86400000);
       const doctor = await tx.user.findUniqueOrThrow({
-        where: { email: 'doctor.gm@demo.test' },
+        where: { email: demoDoctorEmail },
       });
       const patient = await tx.user.upsert({
         where: { email: 'returning@one.invalid' },

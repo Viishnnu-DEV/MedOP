@@ -4,8 +4,12 @@ const localChrome =
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 export default defineConfig({
   testDir: '.',
-  testMatch:
-    process.env.OP_MEASURE === '1'
+  outputDir: process.env.CARD_PHASE
+    ? `test-results/cards-${process.env.CARD_PHASE}`
+    : 'test-results',
+  testMatch: process.env.CARD_PHASE
+    ? 'cards.spec.ts'
+    : process.env.OP_MEASURE === '1'
       ? 'measure.spec.ts'
       : process.env.ONE_ONLY === '1'
         ? 'z-one.spec.ts'

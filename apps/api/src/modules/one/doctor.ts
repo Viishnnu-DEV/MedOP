@@ -70,6 +70,7 @@ doctor.get('/queue/:id', validate(undefined, idParam), async (_req, res) => {
           : null;
       return {
         ...summary(t),
+        createdAt: t.createdAt.toISOString(),
         chart,
         revision: draft?.revision ?? 0,
         moved: !!t.escalatedAt,
@@ -96,7 +97,7 @@ doctor.get('/history/:id', validate(undefined, idParam), async (_req, res) => {
   const records = await db.verifiedRecord.findMany({
     where: { cardId, entry: { token: scope, id: { not: t.entries[0]?.id } } },
     include: { entry: true },
-    orderBy: { entry: { createdAt: 'desc' } },
+    orderBy: [{ entry: { createdAt: 'desc' } }, { entry: { revision: 'desc' } }],
   });
   res.json(records.map((r) => readChart(r.entry)));
 });
@@ -114,6 +115,7 @@ const action = z.discriminatedUnion('kind', [
       version: z.number().int().nonnegative(),
       revision: z.number().int().nonnegative(),
       notes: z.string().trim().max(1500),
+      prescription: z.string().trim().max(1500).optional(),
       edits: z.record(
         z.string().regex(/^[a-zA-Z]+$/),
         z.string().trim().min(1).max(500),
@@ -167,6 +169,9 @@ doctor.post(
           line.untranslated = false;
         }
         chart.notes = op.notes;
+        if (op.prescription !== undefined) {
+          chart.prescription = op.prescription;
+        }
         await saveChart(
           tx,
           tokenId,

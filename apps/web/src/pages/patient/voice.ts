@@ -19,6 +19,7 @@ type Dictation = (
   text: (result: string) => void,
   done: () => void,
   failed: () => void,
+  language?: string,
 ) => () => void;
 export const mockVoice: Dictation = (text, done) => {
   text('Demo · 123');
@@ -26,9 +27,9 @@ export const mockVoice: Dictation = (text, done) => {
   return () => {};
 };
 export const browserVoice: Dictation | undefined = Recognition
-  ? (text, done, failed) => {
+  ? (text, done, failed, language) => {
       const input = new Recognition();
-      input.lang = `${document.documentElement.lang}-IN`;
+      input.lang = language ?? `${document.documentElement.lang}-IN`;
       input.onresult = (e) =>
         text(e.results[0]?.[0]?.transcript.slice(0, 400) ?? '');
       input.onerror = failed;

@@ -75,8 +75,10 @@ export function useSpeech(
   prompt: string,
   allow: boolean,
   choose: boolean,
+  slow = false,
 ) {
   const [mode, setMode] = useState('touch'),
+    [unavailable, setUnavailable] = useState(false),
     [active, setActive] = useState(true),
     [heard, setHeard] = useState(''),
     [listening, setListening] = useState(false),
@@ -90,11 +92,13 @@ export function useSpeech(
   const retry = () => {
     setHeard('');
     if (++failures.current >= 2) {
+      setUnavailable(true);
       setMode('touch');
       setActive(false);
     } else repeat((i) => i + 1);
   };
   useEffect(() => {
+    setUnavailable(false);
     failures.current = 0;
     setHeard('');
     document.documentElement.lang = lang;
@@ -118,6 +122,7 @@ export function useSpeech(
             const content = await service('say', l, text, signal);
             signal.throwIfAborted();
             const audio = new Audio('data:audio/wav;base64,' + content);
+            audio.playbackRate = slow ? 0.78 : 1;
             await new Promise<void>((resolve, reject) => {
               signal.addEventListener('abort', () => audio.pause(), {
                 once: true,
@@ -130,18 +135,30 @@ export function useSpeech(
           } catch {
             signal.throwIfAborted();
           }
-        if ('speechSynthesis' in window) {
+        const voice = window.speechSynthesis
+          ?.getVoices()
+          .find((v) => v.lang.replace('_', '-').toLowerCase() === l + '-in');
+        if (voice) {
           setMode('browser');
-          await new Promise<void>((resolve) => {
+          const played = await new Promise<boolean>((resolve) => {
             const u = new SpeechSynthesisUtterance(text);
             u.lang = l + '-IN';
-            u.onend = u.onerror = () => resolve();
+            u.voice = voice;
+            u.rate = slow ? 0.78 : 1;
+            u.onend = () => resolve(true);
+            u.onerror = () => resolve(false);
             signal.addEventListener('abort', () => speechSynthesis.cancel(), {
               once: true,
             });
             speechSynthesis.speak(u);
           });
-        } else setMode('touch');
+          if (played || choose) continue;
+        }
+        if (!choose && !signal.aborted) {
+          setUnavailable(true);
+          setMode('touch');
+          return;
+        }
       }
       if (!allow || signal.aborted) return;
       setListening(true);
@@ -157,6 +174,7 @@ export function useSpeech(
           signal.throwIfAborted();
         }
       if (!browserVoice) {
+        setUnavailable(true);
         setMode('touch');
         return;
       }
@@ -172,6 +190,7 @@ export function useSpeech(
           },
           () => (ok ? resolve() : reject()),
           reject,
+          lang + '-IN',
         );
         signal.addEventListener('abort', cancel, { once: true });
       });
@@ -187,8 +206,9 @@ export function useSpeech(
       c.abort();
       setListening(false);
     };
-  }, [lang, prompt, turn, active, allow, choose]);
+  }, [lang, prompt, turn, active, allow, choose, slow]);
   return {
+    unavailable,
     heard,
     mode,
     listening,
@@ -196,12 +216,14 @@ export function useSpeech(
     retry,
     accept: () => setHeard(''),
     repeat: () => {
+      setUnavailable(false);
       failures.current = 0;
       setActive(true);
       setHeard('');
       repeat((i) => i + 1);
     },
     touch: () => {
+      setUnavailable(false);
       stop();
       setActive(false);
       setMode('touch');

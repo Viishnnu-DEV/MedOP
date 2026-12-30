@@ -1,95 +1,337 @@
 # MediChain OP
 
-## MediChain One · current demo
+A privacy-conscious outpatient (OP) check-in kiosk and doctor desk with four-language voice/touch intake, live queue tickets, fixed-rule emergency alerts, encrypted visit history, and blockchain-verified record integrity.
 
-Use synthetic data only. With Node 20+, Docker Desktop and the repository dependencies (`npm ci`), run `npm run dev`. Open [the kiosk](http://localhost:5173/kiosk) and [the doctor desk](http://localhost:5173/doctor). Sign in as `doctor.gm@demo.test` / `Demo@12345`. The kiosk needs no login.
+> **Demo only.** Do not enter real patient information. This project is a prototype and is not clinically approved, not a medical device, and not a legal compliance certification.
 
-For a returning patient, print the generated `demo-card.html` at the repository root. Scan it or enter its ID, then enter **1994**. The seed includes a verified synthetic earlier visit. For a new patient, use a fictional ten-digit number and consistent age/year. The card QR and OP ticket QR are separate.
+## Contents
 
-`npm run demo:cards` regenerates `demo-patients.html` — a printable sheet of five synthetic patient ID cards (English, Tamil, Malayalam and Hindi names, plus the seeded returning patient) with each card's QR, ID and birth year. Each card already has one verified earlier visit, so scanning it opens the returning-patient change check.
+1. [Overview](#medichain-op)
+2. [Problem and Solution](#2-problem-and-solution)
+3. [Features](#3-features)
+4. [Planned Features (Not Built Yet)](#4-planned-features-not-built-yet)
+5. [Tech Stack](#5-tech-stack)
+6. [Architecture and Technical Workflow](#6-architecture-and-technical-workflow)
+7. [User Guide](#7-user-guide)
+8. [Setup, Environment Variables, and Deployment](#8-setup-environment-variables-and-deployment)
+9. [Blockchain Verification](#9-blockchain-verification)
+10. [Security, Privacy, Limitations, and Troubleshooting](#10-security-privacy-limitations-and-troubleshooting)
 
-See [the current walkthrough](docs/ONE.md). The older workflows below remain in source but are hidden from the current app.
+---
 
-## Historical project guide
+## 2. Problem and Solution
 
-**A Privacy-Conscious, Blockchain-Verified Outpatient Token and Queue Management System.**
+**Problem:** Outpatient queues are often hard to use for patients who prefer regional languages or struggle to read forms. Paper slips lose history between visits, and there is no simple way to check whether a verified visit record was altered later.
 
-**[Read the complete project guide](PROJECT_GUIDE.md)** — setup, role walkthroughs, screens, architecture, database, API, audit verification, tests and troubleshooting.
+**Solution:** MediChain OP provides:
+- A simple kiosk (`/kiosk`) where patients check in using English, Tamil, Malayalam, or Hindi by voice or touch.
+- One permanent hospital ID card (QR holds only a random 24-hex code, never medical data) so returning patients see their last visit date and only report what changed.
+- An assigned doctor desk (`/doctor`) with live queue counts, emergency alerts, original-language patient words, notes, prescriptions, and visit history.
+- Tamper-evident integrity proofs: verified records are hashed with a random **salt** (extra random text mixed before hashing), grouped into a **Merkle tree** (a tree of hashes that summarizes a batch into one root hash), and anchored on an Ethereum-compatible smart contract.
 
-Patients request a digital outpatient token and follow their queue. Staff manage consultations. Auditors can independently check a queue event against a Merkle root recorded by a small Solidity contract. PostgreSQL is the operational source of truth; blockchain adds auditability, not speed.
+*Blockchain does not make the queue faster. It only makes verified records and audit events tamper-evident.*
 
-## Simple Mode · start here
+---
 
-With Docker running, use `npm ci` on first install, then `npm run dev`. Open [patient check-in](http://localhost:5173/), [shared kiosk](http://localhost:5173/kiosk) or [staff sign-in](http://localhost:5173/login) in separate browser profiles. Use **synthetic data only**. Select **Advanced** to open the previous application in this tab.
+## 3. Features
 
-Choose **General Medicine** or scan the department poster. Enter a fictional name and age and agree to share, or choose a ticket without sharing. A saved **Yes** to any of five fixed questions alerts assigned staff immediately, even if the form stops there. Use a connected nurse desk and select **Enable sound**. **Please tell hospital staff now. Do not wait.** Only authorized staff can move a ticket, with a reason. The rules are for demonstration, not clinical decisions.
+### Patient
+- **Home page (`/`)**: Clear product description, large **Patient Check-in** button, **Doctor Login** link (`/doctor/login`), 3-step guide, and demo warning.
+- **ID card & returning flow**: New patients get a permanent random 24-hex ID and printable/downloadable QR card. Returning patients scan or upload their card QR, confirm their year of birth (4 digits, 1900 to current year; age is calculated automatically), see their last visit date, and are asked *"Any change in your medicines, allergies or illnesses?"* first.
+- **Number pad & editable inputs**: Large on-screen number pad for year of birth that keeps focus, supports backspace and clear, and accepts English, Tamil, Malayalam, and Hindi letters and spaces for names.
+- **Tell Everything voice mode (default after consent)**: One large microphone button where patients speak freely with pauses and tap **Finished**. Fixed rules extract problem, body part, duration, severity, other symptoms, medicines, allergies, and illnesses without guessing; unanswered fields stay **Not told**. Question-by-question touch mode stays available as a backup.
+- **OP ticket**: Displays token number (e.g., `GM-014`), QR code, people ahead, approximate wait range, **Print**, and **Download** buttons.
+- **Inactivity safety**: Shows a warning after inactivity and automatically clears the screen and ends the kiosk session.
 
-The doctor can read the live summary and **Verify** the submitted form. Only a random batch ID and a Merkle root are sent to the contract. See [the Simple Mode demo](docs/DEMO.md#simple-mode) for steps and expected results.
+### Doctor
+- **Authentication (`/doctor/login`)**: Server-side login with **argon2id** password hashes, show/hide password toggle, clear error messages, rate limiting, exponential backoff, `httpOnly` cookie session, and logout. Opening `/doctor` without login redirects to `/doctor/login`.
+- **Today's counts & filters**: Live counts for **Waiting**, **Emergency**, and **Completed**, with filters for **All**, **Emergency**, **Waiting**, and **Completed**.
+- **Search & wait time**: Search queue items by token number, patient ID, or name; waiting time (`X min`) is shown beside each patient.
+- **Queue controls**: **Call next**, **Start consultation**, **Complete**, and **Skip** with a required reason (min 3 characters, uses `NO_SHOW` transition).
+- **Summary card & editing**: Shows `Problem`, `Duration`, `Allergies`, and `Medicines` at a glance, **Changed since last visit** highlight, patient's original words alongside English translation (marked **unverified**), and inline editing before **Verify and save**.
+- **Notes, prescription & history**: Type doctor notes and prescription, print a clean visit summary, and view all earlier verified visits in a newest-first vertical timeline.
+- **Record check**: **Check record** button verifies the encrypted record against the on-chain Merkle root and displays `Unchanged`, `Changed`, `Waiting`, or `Unavailable`.
 
-## Advanced · MEDRECALL integration, queue and consent
+### Voice and Languages
+- Supports **English (`en`)**, **Tamil (`ta`)**, **Malayalam (`ml`)**, and **Hindi (`hi`)** with bundled **Noto Sans** fonts for all four scripts.
+- Uses **Bhashini** (Dhruva inference API) on the backend when configured for speech-to-text, text-to-speech, and translation into English.
+- Converts spoken number words and native digits into ASCII digits in all four languages.
+- After voice input, shows what was heard in an editable box with **Correct** and **Try again** before moving on.
+- Includes **Repeat question** and **Slower voice** (`0.78×` playback speed) controls.
+- Switching language keeps answers already entered. An automated test (`packages/shared/src/locales.test.ts`) fails if any translation key is missing or leaks Latin letters into non-English UI strings.
 
-**Demo data only.** Patients can manage separate questionnaire, care-team, document storage and text extraction permissions before requesting a token. Decisions are scoped to the hospital and selected profile. The API enforces withdrawal immediately, independently of blockchain availability. The nurse desk shows today's active numbers and arrival status in assigned departments only.
+*Partly working:* Real-device microphone accuracy and OS speech voices depend on the browser/device; when Bhashini is unavailable or browser voices are missing, the kiosk keeps the text in the chosen language and falls back to touch.
 
-Patients can verify each encrypted decision against its own batch of permission events. The blockchain stores only the random batch ID and root alongside submission metadata. Visit receipts show queue events only. See the [walkthrough](docs/DEMO.md) and [screenshots](docs/screens/).
+### Emergency Alerts
+- Uses editable fixed keyword rules in `packages/shared/src/symptomRules.json` (no AI judgment).
+- Covers everyday phrases in all four languages for: chest pain, breathing difficulty, fainting/fits, heavy bleeding, sudden weakness/slurred speech, severe allergic reaction, poisoning/snake bite/overdose, and serious injury.
+- Handles negatives (such as *"no chest pain"*) and uncertain phrases (prompts a Yes/No confirmation; if Yes or still unclear, raises the alert).
+- Creates/updates an emergency token immediately — even before check-in is complete.
+- Kiosk shows *"Please tell hospital staff now."* in the patient's language. Doctor desk shows a red banner with an icon and `EMERGENCY` label, patient ID, trigger words, repeating sound until **Acknowledge**, and **See now** to move the patient to the top of the queue.
 
-**Phase 2 · Synthetic medical records and red-flag screening.** With questionnaire and care-team permission, open **Visit questionnaire** on an active ticket. Answer the five structured questions, choose a body area and pain score, then enter fictional history, medications and allergies. Saved steps resume from the server. Only explicit yes/no answers drive screening. Free text, speech transcripts and the body map are not screened. Assigned nurses and doctors can acknowledge alerts. **Demo rules, not clinically approved.** An open, connected staff console is required for reminders. No clinical advice or automatic queue change.
+### Blockchain
+- Solidity smart contract `OPQueueAudit.sol` (`packages/contracts/contracts/OPQueueAudit.sol`) stores only `bytes32` batch IDs, `bytes32` Merkle roots, timestamps, and submitter address.
+- Anchoring worker (`apps/api/src/blockchain/anchorWorker.ts`) batches pending hashes into a sorted-pair **keccak256** Merkle tree and submits them via ethers.js v6.
+- If the chain is unreachable, the queue keeps working and anchors stay `PENDING` for retry without double-anchoring.
 
-Browser speech support varies and may use an external service. Use **Sample text** for the local mock or type synthetic answers. See [Phase 2 demo](docs/DEMO.md#phase-2--synthetic-intake).
+---
 
-**Phase 3 · Staff workspaces.** With both permissions in place, assigned nurses can record synthetic vitals and assigned doctors can review intake, edit or verify items and enter an assessment and follow-up during consultation. A nurse or doctor may explicitly move a waiting token ahead with an encrypted reason. Screening alone never changes queue order. See the [staff walkthrough](docs/DEMO.md#phase-3--staff-workspaces).
+## 4. Planned Features (Not Built Yet)
 
-**Phase 4 · Documents and offline extraction.** Patients can store up to six single-page PNG or JPEG scans for a visit after allowing document storage. The bundled samples have deterministic mock results. Other synthetic scans use local Tesseract English OCR for up to 20 printed lines. Extracted values stay unverified until an assigned doctor confirms them. See the [document walkthrough](docs/DEMO.md#phase-4--documents-and-extraction).
+The following items are **Planned** and do **not** exist in the current codebase:
 
-**Phase 5 · Private verification.** Check the integrity of a stored scan and verify a doctor's signature on saved assessment and follow-up notes during consultation. Patients can optionally link a demo wallet for login. Staff still sign in with their usual credentials. Only batch roots and random batch references go to the audit contract. See the [wallet and proof demo](docs/DEMO.md#phase-5--private-verification).
+- **One patient ID across hospitals** (currently card IDs are scoped to one hospital).
+- **PIN and consent for another hospital** to request records.
+- **Verified medical shop (pharmacy) login**.
+- **Prescription supply tracking** (dispensed vs. pending medicines).
+- **Blockchain check of prescriptions** as standalone pharmacy-verified commitments.
+- **Medicine instructions by voice** for patients after consultation.
+- **Automated allergy warning** cross-checking prescribed medicines against recorded allergies.
 
-**Phase 6 · Visit summary and export.** Open **AYUSH & FHIR export** on a ticket. Record optional fictional practices before consultation, link a local sandbox ID if desired, and download a FHIR R4 JSON bundle with the original responses, current measurements and doctor-reviewed information. The ID is simulated: no real ABHA number or external connection is needed. Admins see aggregate private anchor counts only. [Run the full demo](docs/DEMO.md#full-demo--from-input-to-export).
+---
 
-## Local demo
+## 5. Tech Stack
 
-Install Node **20.19+ (20.x)** and Docker with Compose. Start Docker, then run from the repository root:
+| Layer | Technology |
+|---|---|
+| Monorepo | npm workspaces (`apps/*`, `packages/*`) |
+| Frontend | React 18, Vite 6, TypeScript, Tailwind CSS, TanStack Query, `lucide-react`, bundled `@fontsource/noto-sans*` |
+| Backend | Node.js, Express, TypeScript, Zod validation, `argon2` hashing, JWT in `httpOnly` cookies, Socket.IO |
+| Database | PostgreSQL 16 (Docker Compose locally), Prisma ORM |
+| Voice & Translation | Bhashini Dhruva API (backend-only), browser Web Speech API fallback, touch fallback |
+| QR Codes | `qrcode` (generation), `html5-qrcode` (camera / image scan) |
+| Smart Contract | Solidity `^0.8.20`, OpenZeppelin `AccessControl`, Hardhat, ethers.js v6 |
+| Testing | Vitest, Supertest, Hardhat/Chai, Playwright |
 
-```sh
-npm ci
+---
+
+## 6. Architecture and Technical Workflow
+
+### System Architecture
+
+```mermaid
+flowchart LR
+  P["Patient Kiosk (/kiosk)"] -->|HTTPS JSON| API["Express API (/api)"]
+  D["Doctor Desk (/doctor)"] -->|HTTPS + Cookie| API
+  D <-->|WebSocket| API
+  API --> DB[("PostgreSQL 16\n(encrypted envelopes)")]
+  API -->|ASR / TTS / Translate| BH["Bhashini API\n(optional, server-only)"]
+  API -->|Anchor & Verify\nMerkle roots only| BC["OPQueueAudit.sol\n(Hardhat / EVM chain)"]
+  P -.->|Planned| PH["Verified Medical Shop\n(Planned)"]
+```
+
+### Patient-to-Doctor Sequence
+
+```mermaid
+sequenceDiagram
+  actor Patient
+  participant Kiosk as Kiosk (/kiosk)
+  participant API as Express API
+  participant DB as PostgreSQL
+  participant Chain as OPQueueAudit.sol
+  actor Doctor
+
+  Patient->>Kiosk: Choose language (en/ta/ml/hi)
+  Patient->>Kiosk: Create or scan ID card + birth year
+  Kiosk->>API: POST /api/one/kiosk/card
+  API->>DB: Create/load encrypted hospital_card + kiosk_draft
+  API-->>Kiosk: Random session key, 24-hex code, last visit date
+  Patient->>Kiosk: Give consent + speak or tap answers
+  Kiosk->>API: POST /api/one/kiosk/progress
+  API->>DB: Save encrypted draft, detect emergencies, issue OP token
+  API-->>Kiosk: Token number, QR, ahead count, wait range
+  Doctor->>API: POST /api/auth/login (/doctor/login)
+  Doctor->>API: Call next, Start, Edit, Notes & Prescription, Verify and save
+  API->>DB: Append visit_entries + verified_records + salted private_commitments
+  API->>Chain: Anchor Merkle root batch (async worker)
+  Doctor->>API: Click "Check record"
+  API->>Chain: getAnchor(batchId)
+  API-->>Doctor: Unchanged / Changed / Waiting / Unavailable
+```
+
+### Emergency Alert Flow
+
+```mermaid
+flowchart TD
+  A["Patient speaks or taps symptoms"] --> B["Fixed rules check\n(symptomRules.json)"]
+  B --> C{"Match found?"}
+  C -->|No| D["Continue normal check-in"]
+  C -->|Yes, negated e.g. 'no chest pain'| D
+  C -->|Uncertain phrase| E["Ask Yes/No confirmation"]
+  E -->|No| D
+  E -->|Yes or still unclear| F["Raise emergency alert immediately"]
+  C -->|Yes, confirmed phrase| F
+  F --> G["API issues/updates token before check-in ends"]
+  G --> H["Kiosk: 'Please tell hospital staff now.'"]
+  G --> I["Doctor banner: EMERGENCY + icon + ID + trigger words"]
+  I --> J["Repeating sound until Acknowledge"]
+  I --> K["See now moves patient to top of queue"]
+```
+
+### Record Sealing and "Check Record" Flow
+
+```mermaid
+flowchart LR
+  V["Doctor clicks Verify and save"] --> E["Encrypt chart into visit_entries.envelope"]
+  E --> S["Generate random 32-byte salt"]
+  S --> H["hash = keccak256(['ONE-1', salt, envelope])"]
+  H --> P["Store hash in private_commitments"]
+  P --> M["Build sorted-pair Merkle tree"]
+  M --> A["anchorBatch(batchId, root) on OPQueueAudit.sol"]
+  C["Doctor clicks Check record"] --> R["Recompute hash from salt + envelope"]
+  R --> MP["Verify Merkle proof to root"]
+  MP --> O["Compare with getAnchor(batchId) on-chain"]
+  O --> OUT["Show: Unchanged / Changed / Waiting / Unavailable"]
+```
+
+### Main Database Tables and Relationships
+
+```mermaid
+erDiagram
+  hospitals ||--o{ departments : has
+  hospitals ||--o{ users : employs
+  departments ||--o{ doctor_assignments : assigns
+  users ||--o{ doctor_assignments : has
+  users ||--o{ sessions : owns
+  departments ||--o{ op_tokens : issues
+  users ||--o{ op_tokens : requests
+  hospital_cards ||--o{ kiosk_drafts : opens
+  hospital_cards ||--o{ verified_records : links
+  op_tokens ||--o| kiosk_drafts : attaches
+  op_tokens ||--o{ visit_entries : records
+  visit_entries ||--o| verified_records : indexes
+  visit_entries ||--o| private_commitments : hashes
+  private_commitments ||--o| private_proofs : proves
+  blockchain_anchors ||--o{ private_proofs : anchors
+  op_tokens ||--o{ queue_events : logs
+  blockchain_anchors ||--o{ queue_events : anchors
+```
+
+*(Note: `hospitals` currently scopes `hospital_cards` to a single hospital. Cross-hospital IDs and pharmacy tables are **Planned**.)*
+
+---
+
+## 7. User Guide
+
+### Patient Flow (`/kiosk`)
+1. Open `/` and tap **Patient Check-in**.
+2. Choose **English**, **தமிழ்**, **മലയാളം**, or **हिन्दी**.
+3. If you have an ID card, tap **Yes**, scan/upload the QR code, and enter your 4-digit birth year. If new, tap **No** and enter your name, birth year (using the number pad or voice), gender, and 10-digit mobile number.
+4. Confirm your ID card (new patients can **Print** or **Download** the QR card).
+5. Agree to share your details with the doctor.
+6. Returning patients answer whether medicines, allergies, or illnesses changed. New patients use **Tell everything by voice** (tap the big microphone, speak freely, tap **Finished**) or switch to touch questions.
+7. Answer any missing follow-up questions (for example, how many days you had fever).
+8. Review your answers and tap **Confirm** to get your OP ticket, QR code, people ahead, and approximate wait time. You can **Print** or **Download** the ticket.
+9. Tap **Finish** when done (or wait for automatic screen clearing after inactivity).
+
+### Doctor Flow (`/doctor/login` → `/doctor`)
+1. Open `/` and click **Doctor Login** in the top right (or go directly to `/doctor/login`).
+2. Enter your assigned email/username and password (use the eye icon to show/hide password) and click **Sign in**.
+3. Enable sound if you want repeating alerts for emergency patients.
+4. Check **Today's counts** (`Waiting`, `Emergency`, `Completed`) and filter the queue (`All`, `Emergency`, `Waiting`, `Completed`) or search by token, ID, or name.
+5. If a red **EMERGENCY** banner appears, review the trigger words, click **See now** to move the patient to the top, and click **Acknowledge** to stop the alarm.
+6. Click **Call next**, then **Start consultation** (or **Skip** with a reason if the patient is absent).
+7. Review the summary card, **Changed since last visit** badge, unverified original patient text, and earlier visit timeline. Edit any line if needed.
+8. Type **Doctor notes** and **Prescription**, click **Verify and save**, and optionally click **Print summary**.
+9. Click **Check record** to confirm the blockchain seal (`Unchanged`, `Changed`, `Waiting`, or `Unavailable`).
+10. Click **Complete** when finished, and **Sign out** when leaving the desk.
+
+---
+
+## 8. Setup, Environment Variables, and Deployment
+
+### Local Setup
+Requirements: Node.js 20+, Docker Desktop (for PostgreSQL 16).
+
+```bash
+npm install
+cp .env.example .env
+# Fill in local secrets inside .env (never commit .env)
 npm run dev
 ```
 
-Open **http://localhost:5173**. The launcher generates a git-ignored `.env` with random local credentials when none exists. It starts PostgreSQL 16, applies the Prisma migrations, seeds the synthetic accounts, configures the restricted application login, starts or connects to loopback Hardhat, deploys the contract if needed and starts the API and Vite. Leave ports 5432, 8545, 4000 and 5173 available. Stop the foreground launcher with Ctrl+C. Compose retains the database volume.
+`npm run dev` starts PostgreSQL (Docker Compose), generates the Prisma client, applies migrations, seeds synthetic demo data, starts a local Hardhat chain, deploys `OPQueueAudit.sol`, and runs the Express API (`:4000`) and Vite web app (`:5173`).
 
-Use [the demo walkthrough](docs/DEMO.md) for the accounts and `GM-014` scenario. **`npm run demo:reset` resets the local demo database**; stop the application first. A newly started in-memory Hardhat node has no previous chain history. Reset the synthetic database and redeploy for a fresh demonstration.
+- Home: `http://localhost:5173/`
+- Patient kiosk: `http://localhost:5173/kiosk`
+- Doctor login: `http://localhost:5173/doctor/login`
 
-## Development commands
+Useful commands:
+```bash
+npm run typecheck
+npm run test -w @medichain/shared
+npm run test -w @medichain/api
+npm run build -w @medichain/web
+npm run demo:reset
+```
 
-The [v2 walkthrough](docs/DEMO.md) covers profiles, notifications, holds, reception flags, public displays, receipts, analytics and Merkle proofs. The browser supports an installable app, same-tab offline ticket and remembered theme and language. Use `/design` in development. Staff can open the section picker with Ctrl/Cmd+K. See [synthetic screenshots](docs/screens/).
+### Environment Variables (names only)
 
-### Persistent testnet configuration
-
-The local launcher intentionally accepts only loopback Postgres and Hardhat. For a separate environment, provision PostgreSQL 16, migrate with `DATABASE_URL`, and give the API a restricted `APP_DATABASE_URL`.
-
-1. Check [Polygon network support](https://docs.polygon.technology/pos/reference/rpc-endpoints/) before deploying. For Amoy, inject `AMOY_RPC_URL` and `AMOY_DEPLOYER_KEY` into the deployment process only. `npm run chain:deploy:amoy` submits a real testnet transaction and prints `AUDIT_CONTRACT_ADDRESS` and `AUDIT_DEPLOYMENT_BLOCK`. Testnet tokens have no monetary value.
-2. Configure those outputs and `CHAIN_RPC_URL`, `CHAIN_ID=80002`, `CHAIN_NETWORK_NAME=polygon-amoy`, `ANCHOR_CONFIRMATIONS=2` and `EXPLORER_URL=https://amoy.polygonscan.com` for the API. Keep the registry and network stable per database. Existing proofs do not migrate when switching contracts.
-3. The deployer initially has `DEFAULT_ADMIN_ROLE` and `ANCHORER_ROLE`. Use `grantRole` to authorize a separate backend signer. Verify `hasRole` before enabling the worker and protect `ANCHOR_SIGNER_PRIVATE_KEY` in backend secret storage. Rotating the signer requires granting the replacement and revoking the old role. An older owner-only deployment still requires its original owner.
-
-No public deployment is claimed. Testnet history and RPC availability depend on the provider. Before real use, review signer custody, multisig ownership, recovery, contract security, notification consent, access controls, database permissions and retention.
-
-### Checks
-
-Run `npm run ci` with Docker running. Stop the dev server first to release the Prisma driver on Windows. For local mobile Lighthouse results build the web workspace, then run `npm test -w @medichain/web` with `OP_MEASURE=1` in a separate shell. This replaces the smoke suite for that invocation with production preview measurements against a disposable schema. The test browser uses a fresh temporary profile. Do not run these suites concurrently.
-
-| Command | Purpose |
+| Variable | Purpose |
 |---|---|
-| `npm run db:up` | Start the Compose PostgreSQL service |
-| `npm run db:migrate` / `npm run db:seed` | Develop migrations / rerun the idempotent synthetic seed |
-| `npm run chain:node` / `npm run chain:deploy` | Run local RPC / deploy the Merkle root registry |
-| `npm run lint` / `npm run typecheck` | ESLint and strict TypeScript |
-| `npm test` | Workspace tests; API tests migrate a disposable local schema |
-| `npm run build -w @medichain/web` | Build the browser application |
+| `POSTGRES_PASSWORD` | Local Docker PostgreSQL password |
+| `DATABASE_URL` | Admin/migration PostgreSQL connection string |
+| `APP_DATABASE_URL` | Least-privilege runtime PostgreSQL connection string |
+| `JWT_SECRET` | Secret for signing short-lived access cookies |
+| `JWT_REFRESH_SECRET` | Secret for signing refresh cookies |
+| `CONSENT_KEY` | Secret used for HMAC lookups and envelope encryption |
+| `COOKIE_DOMAIN` | Cookie domain (e.g., `localhost`) |
+| `CORS_ORIGIN` | Allowed frontend origin |
+| `QR_BASE_URL` | Base URL used when building token QR links |
+| `CHAIN_RPC_URL` | EVM RPC endpoint |
+| `CHAIN_ID` | EVM chain ID (`31337` for local Hardhat) |
+| `CHAIN_NETWORK_NAME` | Network label shown in verification results |
+| `EXPLORER_URL` | Optional block explorer URL |
+| `AUDIT_CONTRACT_ADDRESS` | Deployed `OPQueueAudit` contract address |
+| `AUDIT_DEPLOYMENT_BLOCK` | Optional contract deployment block |
+| `ANCHOR_SIGNER_PRIVATE_KEY` | Backend-only wallet key that calls `anchorBatch` |
+| `ANCHOR_INTERVAL_SECONDS` | Anchoring worker interval |
+| `ANCHOR_BATCH_SIZE` | Max events/commitments per batch |
+| `ANCHOR_CONFIRMATIONS` | Confirmations required before marking anchored |
+| `VITE_API_URL` | API base URL for Vite dev proxy / frontend |
+| `BHASHINI_USER_ID` | Optional ULCA user ID (pipeline discovery mode) |
+| `BHASHINI_API_KEY` | Optional ULCA/Udyat API key |
+| `BHASHINI_PIPELINE_ID` | Optional ULCA pipeline ID |
+| `BHASHINI_INFERENCE_KEY` | Optional Dhruva direct inference key |
+| `DEMO_DOCTOR_EMAIL` | Email used by `seed.ts` for the demo doctor |
+| `DEMO_DOCTOR_PASSWORD` | Password hashed by `seed.ts` for the demo doctor |
 
-Configuration placeholders are in `.env.example`. `DATABASE_URL` is for migration and setup; `APP_DATABASE_URL` is for the runtime login. Keep signer configuration in backend secret storage. The frontend only needs `VITE_API_URL`. The local API health endpoint is `http://localhost:4000/api/health`.
+### Vercel Deployment Notes
+- The frontend (`apps/web`) builds cleanly to `apps/web/dist` via `npm run build -w @medichain/web`.
+- The backend (`apps/api`) requires a persistent Node.js server, PostgreSQL 16, WebSockets (Socket.IO), and an RPC node (such as an EVM testnet). It cannot run purely on static hosting.
+- When deploying the frontend on Vercel, host the API and Postgres on a persistent backend service, set `VITE_API_URL` and `CORS_ORIGIN` to match, and configure `DEMO_DOCTOR_EMAIL` / `DEMO_DOCTOR_PASSWORD` only in the backend environment variables.
 
-`CONSENT_KEY` is a separate 32-byte key encoded as 64 hex characters. `npm run dev` creates one for a new local installation or adds a missing entry to an existing local `.env`. If copying `.env.example` manually, replace the placeholder. Keep the original key private and available for as long as the consent history is needed.
+---
 
-The Playwright smoke test runs against separate local ports (4400, 5174 and 18545), a disposable schema and a real Hardhat node. Install Chromium once with `npx playwright install chromium` (on Windows the suite also supports an installed Chrome). `npm test` includes the browser flow. Leave Docker running.
+## 9. Blockchain Verification
 
-See [architecture](docs/ARCHITECTURE.md), [privacy](docs/PRIVACY.md) and [implementation decisions](docs/DECISIONS.md).
+### What Is Stored On-Chain
+- `batchId` (`bytes32` random identifier)
+- `root` (`bytes32` Merkle root of hashed audit events and salted record commitments)
+- `timestamp` (block timestamp)
+- `submittedBy` (backend anchor wallet address)
 
-This is a synthetic-data proof of concept, not legal advice or a compliance certification. Deployment in a hospital, including under India’s DPDP Act 2023 and hospital data-governance rules, requires independent legal, privacy and security review and a smart-contract audit.
+### What Is Never Stored On-Chain
+- Patient names, mobile numbers, birth years, ages, or gender
+- Symptoms, notes, prescriptions, allergies, illnesses, or audio
+- Hospital card codes or QR links
+
+### How Checking Works
+When the doctor clicks **Check record**, the backend:
+1. Opens the sealed random `salt` for that visit entry.
+2. Recomputes `keccak256(["ONE-1", salt, envelope])`.
+3. Checks the stored Merkle proof against the anchored root.
+4. Reads `getAnchor(batchId)` from `OPQueueAudit.sol` and compares roots.
+5. Returns **Unchanged** (matches), **Changed** (mismatch), **Waiting** (not yet anchored), or **Unavailable** (chain unreachable).
+
+---
+
+## 10. Security, Privacy, Limitations, and Troubleshooting
+
+- **Security & privacy**: Passwords use **argon2id**; sessions use `httpOnly`, `SameSite=Lax` cookies (`Secure` in production); all mutating API requests require the `X-MediChain-Request: 1` header and matching origin; doctor endpoints enforce role and department assignment server-side; kiosk drafts expire and are encrypted; QR codes carry only random opaque references.
+- **Limitations**: Synthetic demo data only. Fixed keyword rules are not clinically approved and cannot replace medical triage. Free-form translation is marked **unverified** for the doctor to review. Local Hardhat chain resets wipe anchored roots on restart.
+- **Troubleshooting**:
+  - *`EPERM: operation not permitted, rename ... query_engine-windows.dll.node` on Windows*: Stop any lingering Node process, delete `node_modules/.prisma/client/query_engine-windows.dll.node.tmp*`, and run `npm run dev` again.
+  - *Voice unavailable on kiosk*: Confirm `BHASHINI_INFERENCE_KEY` (or the 3 ULCA vars) is set on the backend, or use browser speech/touch mode.
+  - *`Check record` says `Waiting`*: Wait for the anchor worker interval (`ANCHOR_INTERVAL_SECONDS`) to seal the pending commitment.
+  - *Cannot sign in as doctor*: Ensure PostgreSQL is running and seeded, and verify `DEMO_DOCTOR_EMAIL` / `DEMO_DOCTOR_PASSWORD` in your backend `.env`.

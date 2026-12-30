@@ -4,7 +4,15 @@ import { Router } from 'express';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import type { Prisma, OpToken } from '@prisma/client';
-import { languages, plan, warnings, type Answers } from '@medichain/shared';
+import {
+  basics,
+  detectEmergency,
+  languages,
+  plan,
+  warnings,
+  validName,
+  type Answers,
+} from '@medichain/shared';
 import { db } from '../../db';
 import { validate, HttpError } from '../../middleware/http';
 import { qrHash, reference, qrCard } from '../../lib/qr';
@@ -19,6 +27,7 @@ import {
   makeCard,
   hospitalId,
   identity,
+  readChart,
   type State,
 } from './storage';
 import { translate } from './speech';
@@ -26,8 +35,8 @@ export const kiosk = Router();
 const year = z
   .number()
   .int()
-  .min(new Date().getFullYear() - 121)
-  .max(new Date().getFullYear());
+  .min(1900)
+  .refine((n) => n <= new Date().getFullYear());
 const cardInput = z.union([
   z
     .object({
@@ -41,8 +50,8 @@ const cardInput = z.union([
     .strict(),
   z
     .object({
-      name: z.string().trim().min(1).max(80),
-      age: z.number().int().min(0).max(120),
+      name: z.string().trim().refine(validName),
+      age: z.number().int().optional(),
       year,
       gender: z.enum(['male', 'female', 'other', 'private']),
       mobile: z.string().regex(/^\d{10}$/),
@@ -62,14 +71,17 @@ kiosk.post('/card', limit(10), validate(identify), async (_req, res) => {
     });
     if (!card || identity(card).year !== person.year) throw missing();
   } else {
-    if (![0, 1].includes(new Date().getFullYear() - person.year - person.age))
-      throw new HttpError(400, 'AGE', 'Check age and birth year.');
-    card = await db.hospitalCard.create({ data: makeCard(person) });
+    card = await db.hospitalCard.create({
+      data: makeCard({
+        ...person,
+        age: new Date().getFullYear() - person.year,
+      }),
+    });
   }
   const last = await db.verifiedRecord.findFirst({
     where: { cardId: card.id },
     orderBy: { entry: { createdAt: 'desc' } },
-    select: { entry: { select: { createdAt: true } } },
+    select: { entryId: true, entry: { select: { createdAt: true } } },
   });
   const key = reference();
   const row = {
@@ -85,6 +97,7 @@ kiosk.post('/card', limit(10), validate(identify), async (_req, res) => {
       ...row,
       envelope: encrypt(row, {
         lang,
+        previous: last?.entryId,
         answers: {},
         submitted: false,
         alerts: [],
@@ -112,6 +125,9 @@ const input = z
   .object({
     key,
     share: z.boolean(),
+    lang: z.enum(languages).optional(),
+    tellText: z.string().trim().max(1000).optional(),
+    forceAlert: z.boolean().optional(),
     answers: z.record(
       z.string().regex(/^[a-zA-Z]+$/),
       z.array(z.string().trim().min(1).max(250)).min(1).max(8),
@@ -119,8 +135,8 @@ const input = z
     submit: z.boolean(),
   })
   .strict();
-function validateAnswers(a: Answers, submit: boolean) {
-  const list = plan(a);
+function validateAnswers(a: Answers, submit: boolean, returning: boolean) {
+  const list = plan(a, returning);
   const invalid = () => {
     throw new HttpError(400, 'ANSWER', 'Check answers.');
   };
@@ -146,34 +162,88 @@ function validateAnswers(a: Answers, submit: boolean) {
   }
 }
 kiosk.post('/progress', limit(240), validate(input), async (_req, res) => {
-  const { key, share, answers, submit } = input.parse(res.locals.input.body);
+  const { key, share, answers, submit, lang, tellText, forceAlert } =
+    input.parse(res.locals.input.body);
   if (!share && (!submit || Object.keys(answers).length)) throw conflict();
-  if (share) validateAnswers(answers, submit);
   const session = qrHash(key);
   const draft = await db.kioskDraft.findUnique({ where: { session } });
   if (!draft || draft.expiresAt <= new Date()) throw missing();
   const state = decrypt(draft);
+  if (share) validateAnswers(answers, submit, !!state.previous);
   if (state.submitted || (state.share !== undefined && state.share !== share))
     throw conflict();
-  const matches = warnings(answers);
+  const activeLang = lang ?? state.lang;
+  const activeTell = tellText ?? state.tellText;
+  const speechEmergency = activeTell
+    ? detectEmergency(activeTell, activeLang)
+    : { status: 'none' as const, matches: [], triggerWords: '' };
+  const matches = [
+    ...warnings(answers),
+    ...(speechEmergency.status === 'alert'
+      ? speechEmergency.matches.map((m) => ({
+          field: 'tell',
+          value: m.category,
+          trigger: m.phrase,
+        }))
+      : forceAlert
+        ? [
+            {
+              field: 'tell',
+              value: 'emergency',
+              trigger: activeTell || 'Unclear emergency answer',
+            },
+          ]
+        : []),
+  ];
   const newAlert = matches.some(
     (m) =>
       !state.alerts.some((v) => v.field === m.field && v.value === m.value),
   );
-  const translations: State['translations'] = {};
-  if (share && state.lang !== 'en' && !newAlert) {
-    await Promise.all(
-      plan(answers)
+  const triggerWords =
+    speechEmergency.triggerWords ||
+    (forceAlert ? activeTell || 'Unclear emergency answer' : undefined) ||
+    state.triggerWords;
+  const translations: State['translations'] = { ...state.translations };
+  if (share && state.previous && answers.changes && !state.carried) {
+    const previous = await db.verifiedRecord.findFirstOrThrow({
+      where: { cardId: draft.cardId, entryId: state.previous },
+      include: { entry: true },
+    });
+    state.carried = readChart(previous.entry).lines.filter((line) =>
+      basics.has(line.key),
+    );
+  }
+  const answerLang = Object.fromEntries(
+    Object.entries(answers).map(([k, v]) => [
+      k,
+      JSON.stringify(v) === JSON.stringify(state.answers[k])
+        ? (state.answerLang?.[k] ?? state.lang)
+        : activeLang,
+    ]),
+  );
+  if (share && !newAlert) {
+    await Promise.all([
+      ...plan(answers, !!state.previous)
         .filter((q) => q.type === 'text')
         .map(async (q) => {
           const word = answers[q.id]?.[0];
-          if (!word || word === 'none') return;
+          if (!word || word === 'none' || answerLang[q.id] === 'en') return;
           const text =
             (state.answers[q.id]?.[0] === word && state.translations[q.id]) ||
-            (await translate(word, state.lang));
+            (await translate(word, answerLang[q.id]!));
           if (text) translations[q.id] = text;
         }),
-    );
+      (async () => {
+        if (
+          activeTell &&
+          activeLang !== 'en' &&
+          (tellText !== state.tellText || !state.translations.tell)
+        ) {
+          const text = await translate(activeTell, activeLang);
+          if (text) translations.tell = text;
+        }
+      })(),
+    ]);
   }
   async function write(tx: Prisma.TransactionClient, t?: OpToken) {
     if (t) {
@@ -199,7 +269,17 @@ kiosk.post('/progress', limit(240), validate(input), async (_req, res) => {
         )
       )
         state.alerts.push({ ...match, at: new Date().toISOString() });
-    const next = { ...state, share, answers, submitted: submit, translations };
+    const next = {
+      ...state,
+      share,
+      lang: activeLang,
+      answerLang,
+      answers,
+      submitted: submit,
+      translations,
+      ...(activeTell ? { tellText: activeTell } : {}),
+      ...(triggerWords ? { triggerWords } : {}),
+    };
     const updated = await tx.kioskDraft.updateMany({
       where: {
         id: draft!.id,

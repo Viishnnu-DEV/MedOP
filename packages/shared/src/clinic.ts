@@ -14,10 +14,31 @@ export const labels: Record<string, string[]> = config.labels;
 export const questions: Question[] = config.questions;
 export const label = (id: string, lang: Lang = 'en') =>
   labels[id]?.[languages.indexOf(lang)] ?? id;
-export function plan(a: Answers) {
+export const basics = new Map([
+  ['history', 'illnessList'],
+  ['medicines', 'medicineList'],
+  ['allergies', 'allergyList'],
+]);
+export const validName = (s: string) =>
+  s.trim().length <= 80 && /^\p{L}(?:\p{M}|\p{L}| |\u200c|\u200d)*$/u.test(s.trim());
+export const validYear = (s: string) =>
+  /^\d{4}$/.test(s) &&
+  Number(s) >= 1900 &&
+  Number(s) <= new Date().getFullYear();
+export function plan(a: Answers, returning = false) {
   const picked = a.problem ?? [];
   const result: Question[] = [];
   for (const q of questions) {
+    if (q.id === 'changes' && !returning) continue;
+    if (q.id === 'changedItems' && (!returning || a.changes?.[0] !== 'yes'))
+      continue;
+    const item = basics.get(q.id);
+    if (
+      returning &&
+      item &&
+      (a.changes?.[0] !== 'yes' || !a.changedItems?.includes(item))
+    )
+      continue;
     if (
       q.for &&
       !q.for.some(
@@ -40,6 +61,13 @@ export function plan(a: Answers) {
     if (options?.length === 1 && options[0] === 'none') continue;
     result.push({ ...q, options });
   }
+  if(returning){
+    const priority=['changes','changedItems','history','medicines','allergies'];
+    result.sort((x,y)=>{
+      const a=priority.indexOf(x.id),b=priority.indexOf(y.id);
+      return (a<0?priority.length:a)-(b<0?priority.length:b);
+    });
+  }
   return result;
 }
 export function warnings(a: Answers) {
@@ -58,7 +86,13 @@ export type Line = {
   translated: boolean;
   untranslated?: boolean;
 };
-export type Alert = { field: string; value: string; at: string; ack?: string };
+export type Alert = {
+  field: string;
+  value: string;
+  at: string;
+  ack?: string;
+  trigger?: string;
+};
 export type Chart = {
   name: string;
   age: number;
@@ -67,9 +101,20 @@ export type Chart = {
   lines: Line[];
   alerts: Alert[];
   notes: string;
+  prescription?: string;
   version: number;
   entryId?: string;
   date?: string;
   sealed?: boolean;
   submitted: boolean;
+  tellText?: string;
+  tellEnglish?: string;
+  triggerWords?: string;
+  changedSinceLast?: string[];
+  summary?: {
+    problem: string;
+    duration: string;
+    allergies: string;
+    medicines: string;
+  };
 };

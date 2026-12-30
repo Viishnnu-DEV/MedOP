@@ -1,14 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  AudioLines,
+  Check,
+  Delete,
+  Download,
+  Gauge,
+  HelpCircle,
+  Loader2,
+  Mic,
+  Plus,
+  Printer,
+  QrCode,
+  RotateCcw,
+  Upload,
+} from 'lucide-react';
+import {
+  analyzeSpeech,
   label,
   languages,
   plan,
   warnings,
+  validName,
+  validYear,
   type Answers,
   type Lang,
 } from '@medichain/shared';
 import type { Html5Qrcode } from 'html5-qrcode';
+import { Dropdown } from './Dropdown';
 import { useSpeech } from './speech';
+import { digits, spokenDigits } from './numbers';
 import words from './words.json';
 import './one.css';
 const names = ['English', 'தமிழ்', 'മലയാളം', 'हिन्दी'];
@@ -83,9 +106,13 @@ function Scanner({
     <>
       <div id="camera" />
       <div className="actions">
-        <button onClick={() => void scan()}>▦ {t('scan')}</button>
+        <button type="button" onClick={() => void scan()}>
+          <QrCode size={20} aria-hidden="true" />
+          {t('scan')}
+        </button>
         <label className="file">
-          ▧ {t('id')}
+          <Upload size={20} aria-hidden="true" />
+          {t('id')}
           <input
             type="file"
             accept="image/*"
@@ -93,7 +120,12 @@ function Scanner({
           />
         </label>
       </div>
-      {failed && <p role="alert">{t('manual')}</p>}
+      {failed && (
+        <p className="errorText" role="alert">
+          <AlertTriangle size={18} aria-hidden="true" />
+          {t('manual')}
+        </p>
+      )}
     </>
   );
 }
@@ -116,20 +148,33 @@ function Session({ reset }: { reset: () => void }) {
     [idle, warning] = useState(false);
   const [editing, edit] = useState(false),
     [value, set] = useState(''),
-    [picked, select] = useState<string[]>([]);
+    [picked, select] = useState<string[]>([]),
+    [tellText, setTellText] = useState(''),
+    [tellError, setTellError] = useState(''),
+    [slow, setSlow] = useState(false);
+  function downloadImage(dataUrl: string | undefined, filename: string) {
+    if (!dataUrl) return;
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
   const t = (k: string) => translate(k, lang);
-  const list = plan(answers),
+  const questionsFor = (a: Answers) => plan(a, !!card?.last);
+  const list = questionsFor(answers),
     q = list.find((v) => v.id === step),
     idx = list.findIndex((v) => v.id === step);
   const order = returning
     ? ['code', 'year']
-    : ['name', 'age', 'year', 'gender', 'mobile'];
+    : ['name', 'year', 'gender', 'mobile'];
   const choices =
     step === 'language'
       ? [...languages]
       : step === 'gender'
         ? ['male', 'female', 'other', 'private']
-        : ['card', 'consent'].includes(step)
+        : ['card', 'consent', 'confirmEmergency'].includes(step)
           ? ['yes', 'no']
           : (q?.options ??
             (step === 'pain'
@@ -149,16 +194,54 @@ function Session({ reset }: { reset: () => void }) {
     step === 'review'
       ? list.map((v) => `${t(v.id)} ${answerText(v.id)}`).join('. ')
       : '';
+  const heading =
+    step === 'days' && answers.problem?.includes('fever')
+      ? t('askDaysFever')
+      : t(step);
   const prompt =
     step === 'start'
       ? ''
-      : `${urgent ? t('alert') + ' ' : ''}${t(step)} ${choices.map(display).join(', ')} ${readback}`;
+      : `${urgent ? t('alert') + ' ' : ''}${heading} ${choices.map(display).join(', ')} ${readback}`;
   const voice = useSpeech(
     lang,
     prompt,
     !['ticket', 'code'].includes(step),
     step === 'language',
+    slow,
   );
+  const numeric = ['year', 'mobile', 'days', 'temp', 'pain'].includes(step);
+  const [correction, correct] = useState<string>();
+  const heard =
+    correction ??
+    (numeric
+      ? spokenDigits(voice.heard, lang)
+      : voice.heard.trim().replace(/[.?!।]$/, ''));
+  const input = useRef<HTMLInputElement>(null);
+  const usedVoice = !!voice.heard && step !== 'tell';
+  useEffect(() => {
+    correct(undefined);
+    if (step === 'tell' && voice.heard.trim()) {
+      setTellText((prev) =>
+        prev ? `${prev} ${voice.heard.trim()}` : voice.heard.trim(),
+      );
+      voice.accept();
+    }
+  }, [voice.heard, step, lang]);
+  useEffect(() => {
+    document.title = t('brand') + ' · ' + t('badge');
+    if (step !== 'start' && step !== 'language')
+      document.documentElement.lang = lang;
+  }, [lang, step]);
+  function update(text: string) {
+    voice.stop();
+    fail('');
+    if (usedVoice) correct(text);
+    else set(text);
+  }
+  function invalid(key = 'unclear') {
+    fail(key);
+    input.current?.focus();
+  }
   const session = useRef<Card>(),
     expired = useRef(false);
   function finish() {
@@ -223,6 +306,10 @@ function Session({ reset }: { reset: () => void }) {
     }
   }
   function field(text: string) {
+    if (step === 'name' && !validName(text)) return invalid('badName');
+    if (step === 'year' && !validYear(text)) return invalid('badYear');
+    if (step === 'mobile' && !/^\d{10}$/.test(text)) return invalid();
+    if (step === 'code' && !/^[a-f0-9]{24}$/i.test(text)) return invalid();
     const data = { ...identity, [step]: text.trim() };
     person(data);
     const next = order[order.indexOf(step) + 1];
@@ -230,7 +317,7 @@ function Session({ reset }: { reset: () => void }) {
     void task(async () => {
       const who = returning
         ? { code: data.code, year: Number(data.year) }
-        : { ...data, year: Number(data.year), age: Number(data.age) };
+        : { ...data, year: Number(data.year) };
       const result = await post<Card>('card', { person: who, lang });
       if (expired.current) {
         await post('end', { key: result.key });
@@ -241,20 +328,63 @@ function Session({ reset }: { reset: () => void }) {
       move('id');
     });
   }
-  async function progress(a: Answers, submit = false, share = true) {
+  async function progress(
+    a: Answers,
+    submit = false,
+    share = true,
+    extra?: { tellText?: string; forceAlert?: boolean },
+  ) {
     const result = await post<Ticket>('progress', {
       key: card!.key,
+      lang,
       answers: a,
       share,
       submit,
+      ...(extra?.tellText ? { tellText: extra.tellText } : {}),
+      ...(extra?.forceAlert ? { forceAlert: true } : {}),
     });
     if (result.tokenNumber) setTicket(result);
     if (submit) move('ticket');
   }
+  function submitTell() {
+    const spokenRaw = tellText.trim();
+    if (!spokenRaw) {
+      setTellError('unclear');
+      return;
+    }
+    setTellError('');
+    voice.stop();
+    const analysis = analyzeSpeech(spokenRaw, lang, !!card?.last);
+    const next: Answers = { ...answers };
+    if (analysis.extracted.problem?.length)
+      next.problem = analysis.extracted.problem;
+    if (analysis.extracted.days) next.days = [analysis.extracted.days];
+    if (analysis.extracted.illnesses)
+      next.history = [analysis.extracted.illnesses];
+    if (analysis.extracted.medicines)
+      next.medicines = [analysis.extracted.medicines];
+    if (analysis.extracted.allergies)
+      next.allergies = [analysis.extracted.allergies];
+    const hasAlert =
+      analysis.emergency.status === 'alert' || warnings(next).length > 0;
+    if (hasAlert) warn(true);
+    void task(async () => {
+      await progress(next, false, true, { tellText: spokenRaw });
+      setAnswers(next);
+      if (analysis.emergency.status === 'unclear') {
+        move('confirmEmergency', next);
+        return;
+      }
+      const questions = questionsFor(next);
+      const nextStep =
+        questions.find((v) => !next[v.id])?.id ?? 'review';
+      move(nextStep, next);
+    });
+  }
   function cleaned(values: string[]) {
     const next = { ...answers, [step]: values };
     for (const key of Object.keys(next)) {
-      const question = plan(next).find((x) => x.id === key);
+      const question = questionsFor(next).find((x) => x.id === key);
       if (!question) {
         delete next[key];
         continue;
@@ -267,12 +397,20 @@ function Session({ reset }: { reset: () => void }) {
     return next;
   }
   function answer(values: string[]) {
+    if (
+      !values[0]?.trim() ||
+      (step === 'days' && !/^\d{1,4}$/.test(values[0])) ||
+      (step === 'temp' &&
+        values[0] !== 'unknown' &&
+        !/^\d{1,2}(\.\d)?$/.test(values[0]))
+    )
+      return invalid();
     const a = cleaned(values);
     if (warnings(a).length) warn(true);
     void task(async () => {
       await progress(a);
       setAnswers(a);
-      const questions = plan(a);
+      const questions = questionsFor(a);
       const next = questions.find((v) => !a[v.id])?.id ?? 'review';
       const destination = editing
         ? next
@@ -284,7 +422,7 @@ function Session({ reset }: { reset: () => void }) {
   }
   function choose(v: string) {
     voice.stop();
-    voice.accept();
+    if (choices.length) voice.accept();
     if (step === 'language') {
       setLang(v as Lang);
       move('card');
@@ -295,9 +433,24 @@ function Session({ reset }: { reset: () => void }) {
     } else if (step === 'consent')
       void task(async () => {
         await progress({}, v === 'no', v === 'yes');
-        if (v === 'yes') move('problem');
+        if (v === 'yes') move(card?.last ? 'changes' : 'tell');
       });
-    else if (!q) field(v);
+    else if (step === 'confirmEmergency') {
+      if (v === 'yes') {
+        warn(true);
+        void task(async () => {
+          await progress(answers, false, true, {
+            tellText,
+            forceAlert: true,
+          });
+          const questions = questionsFor(answers);
+          move(questions.find((x) => !answers[x.id])?.id ?? 'review', answers);
+        });
+      } else {
+        const questions = questionsFor(answers);
+        move(questions.find((x) => !answers[x.id])?.id ?? 'review', answers);
+      }
+    } else if (!q) field(v);
     else if (q.type === 'many') {
       const values = picked.includes(v)
         ? picked.filter((x) => x !== v)
@@ -315,21 +468,19 @@ function Session({ reset }: { reset: () => void }) {
     if (step === 'ticket' || step === 'language' || step === 'id')
       return finish();
     if (step === 'consent') return move('id');
+    if (step === 'tell') return move('consent');
+    if (step === 'confirmEmergency') return move('tell');
     if (step === 'review') return move(list.at(-1)!.id);
     if (step === 'card') return move('language');
     if (q) {
       if (idx > 0) return move(list[idx - 1]!.id);
-      return finish();
+      return move('tell');
     }
     move(order[order.indexOf(step) - 1] ?? 'card');
   }
   function spoken() {
-    const raw = voice.heard.trim().replace(/[.?!।]$/, '');
-    const text = numeric
-      ? raw
-          .replace(/[\s-]/g, '')
-          .replace(/[०-९௦-௯൦-൯]/g, (d) => String((d.charCodeAt(0) % 16) - 6))
-      : raw;
+    const text = heard.trim();
+    if (!text) return invalid();
     if (['review', 'id'].includes(step)) {
       if (
         [t('confirm'), t('yes')].some(
@@ -341,7 +492,7 @@ function Session({ reset }: { reset: () => void }) {
         else void task(() => progress(answers, true));
         return;
       }
-      return voice.retry();
+      return invalid();
     }
     if (step === 'language') {
       const i = ['english', 'tamil', 'malayalam', 'hindi'].indexOf(
@@ -359,30 +510,98 @@ function Session({ reset }: { reset: () => void }) {
       return answer(picked);
     if (step === 'temp' && text.toLowerCase() === t('unknown').toLowerCase())
       return choose('unknown');
-    const option = choices.find((v) =>
-      [display(v), label(v), v].some(
-        (s) => s.toLowerCase() === text.toLowerCase(),
-      ),
+    const option = choices.find(
+      (v) => display(v).toLowerCase() === text.toLowerCase(),
     );
     if (option) {
       choose(option);
       if (q?.type === 'many' && !q.urgent?.includes(option)) voice.repeat();
       return;
     }
-    if (choices.length) return voice.retry();
-    voice.accept();
-    set(text);
+    if (step === 'confirmEmergency') {
+      const yes = [t('yes'), t('confirm')].some(
+        (s) => s.toLowerCase() === text.toLowerCase(),
+      );
+      const no = t('no').toLowerCase() === text.toLowerCase();
+      if (yes || (!yes && !no)) return choose('yes');
+      return choose('no');
+    }
+    if (choices.length) return invalid();
     if (q) answer([text]);
     else field(text);
   }
-  const numeric = ['age', 'year', 'mobile', 'days', 'temp'].includes(step);
+  const textBox = (
+    <input
+      key={step}
+      ref={input}
+      aria-label={t(step)}
+      autoComplete="off"
+      spellCheck={false}
+      inputMode={step === 'temp' ? 'decimal' : numeric ? 'numeric' : 'text'}
+      value={usedVoice ? heard : value}
+      onFocus={voice.stop}
+      onChange={(e) =>
+        update(numeric ? digits(e.target.value) : e.target.value)
+      }
+    />
+  );
+  const pad = step === 'year' && (
+    <div className="keypad">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'erase'].map(
+        (v) => (
+          <button
+            key={v}
+            type="button"
+            aria-label={v === 'erase' ? t(v) : undefined}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const previous = usedVoice ? heard : value;
+              update(
+                v === 'clear'
+                  ? ''
+                  : v === 'erase'
+                    ? previous.slice(0, -1)
+                    : previous + v,
+              );
+            }}
+          >
+            {v === 'clear' ? (
+              t(v)
+            ) : v === 'erase' ? (
+              <Delete size={22} aria-hidden="true" />
+            ) : (
+              v
+            )}
+          </button>
+        ),
+      )}
+    </div>
+  );
   const range = ticket?.range;
   const header = (
     <header>
       <strong>
-        <i>✚</i> MediChain OP
+        <span className="brandMark" aria-hidden="true">
+          <Plus size={22} />
+        </span>
+        {t('brand')}
       </strong>
-      <span>Demo · {t('demo')}</span>
+      <span className="headerBadge">
+        {t('badge')} · {t('demo')}
+      </span>
+      {!['start', 'language'].includes(step) && (
+        <Dropdown
+          label={t('language')}
+          disabled={busy}
+          value={lang}
+          options={languages.map((l, i) => ({ value: l, label: names[i]! }))}
+          onChange={(val) => {
+            voice.stop();
+            voice.accept();
+            setLang(val as Lang);
+          }}
+        />
+      )}
     </header>
   );
   return (
@@ -392,15 +611,18 @@ function Session({ reset }: { reset: () => void }) {
         {step === 'start' ? (
           <div className="hero">
             <div className="voiceOrb" aria-hidden="true">
-              {[16, 38, 62, 32, 52, 76, 42, 22, 12].map((h, i) => (
-                <b key={i} style={{ height: h }} />
-              ))}
+              <Mic size={54} />
             </div>
-            <p className="overline">DemoCare Hospital</p>
-            <h1>Welcome</h1>
-            <p>Get your OP ticket by voice or touch.</p>
-            <button className="primary start" onClick={() => move('language')}>
-              Tap to start <span>→</span>
+            <p className="overline">{t('hospital')}</p>
+            <h1>{t('welcome')}</h1>
+            <p>{t('intro')}</p>
+            <button
+              type="button"
+              className="primary start"
+              onClick={() => move('language')}
+            >
+              {t('start')}
+              <ArrowRight size={24} aria-hidden="true" />
             </button>
             <p className="languages">{names.join('  ·  ')}</p>
           </div>
@@ -408,19 +630,36 @@ function Session({ reset }: { reset: () => void }) {
           <section className="panel">
             {urgent && (
               <div className="danger" role="alert">
-                ⚠ {t('alert')} {ticket?.tokenNumber}
+                <span className="dangerHeading">
+                  <AlertTriangle size={20} aria-hidden="true" />
+                  {t('alert')} {ticket?.tokenNumber}
+                </span>
                 <small>{t('rules')}</small>
               </div>
             )}
             <div className="assist">
-              <button onClick={voice.touch}>
+              <button type="button" onClick={voice.touch}>
+                <Mic size={18} aria-hidden="true" />
                 {t(voice.mode)}{' '}
                 {voice.listening && (
-                  <span className="wave">▂▆▃▇▂ {t('listen')}</span>
+                  <span className="wave">
+                    <AudioLines size={16} aria-hidden="true" />
+                    {t('listen')}
+                  </span>
                 )}
               </button>
+              <button
+                type="button"
+                aria-pressed={slow}
+                onClick={() => setSlow((s) => !s)}
+              >
+                <Gauge size={18} aria-hidden="true" />
+                {slow ? t('normalVoice') : t('slowVoice')}
+              </button>
               {voice.mode !== 'touch' && (
-                <button onClick={voice.touch}>{t('touch')}</button>
+                <button type="button" onClick={voice.touch}>
+                  {t('touch')}
+                </button>
               )}
             </div>
             {q && (
@@ -430,172 +669,290 @@ function Session({ reset }: { reset: () => void }) {
                 aria-label={t(step)}
               />
             )}
-            <h1 aria-live="polite">{t(step)}</h1>
+            <h1 aria-live="polite">{heading}</h1>
+            {voice.unavailable && <p role="status">{t('noVoice')}</p>}
+            {error && (
+              <p role="alert">
+                {t(error)}
+                {error === 'badYear' && ` ${new Date().getFullYear()}`}
+              </p>
+            )}
+            {step === 'tell' && tellError && (
+              <p role="alert">{t(tellError)}</p>
+            )}
             <fieldset disabled={busy}>
-              {voice.heard && (
-                <div className="heard">
-                  {t('said')}: {voice.heard}
+              {step === 'tell' ? (
+                <div className="tellBox">
+                  <button
+                    type="button"
+                    className={'bigMic ' + (voice.listening ? 'active' : '')}
+                    onClick={() => voice.repeat()}
+                  >
+                    <Mic size={46} aria-hidden="true" />
+                    <strong>
+                      {voice.listening
+                        ? t('listen')
+                        : tellText
+                          ? t('tellAgain')
+                          : t('tellMic')}
+                    </strong>
+                  </button>
+                  <p>{t('paused')}</p>
+                  <textarea
+                    aria-label={t('heardSoFar')}
+                    placeholder={t('heardSoFar')}
+                    value={tellText}
+                    onChange={(e) => {
+                      voice.stop();
+                      setTellError('');
+                      setTellText(e.target.value);
+                    }}
+                  />
                   <div className="actions">
-                    <button className="primary" onClick={spoken}>
-                      {t('yes')}
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={submitTell}
+                    >
+                      {t('finished')}
                     </button>
-                    <button onClick={voice.retry}>{t('retry')}</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        voice.stop();
+                        move('problem');
+                      }}
+                    >
+                      {t('useTouch')}
+                    </button>
                   </div>
                 </div>
-              )}
-              {step === 'id' && card && (
-                <>
-                  <div className="printable">
-                    <h2>{card.name}</h2>
-                    {card.qr && <img src={card.qr} alt={t('id')} />}
-                    <code>{card.code}</code>
-                    {card.last && (
-                      <p>
-                        {t('last')}: {card.last}
-                      </p>
-                    )}
+              ) : usedVoice ? (
+                <div className="heard">
+                  {t('said')}: {voice.heard}
+                  {textBox}
+                  {pad}
+                  <div className="actions">
+                    <button className="primary" onClick={spoken}>
+                      {t('correct')}
+                    </button>
+                    <button
+                      onClick={() => {
+                        fail('');
+                        voice.retry();
+                      }}
+                    >
+                      {t('retry')}
+                    </button>
                   </div>
-                  {card.qr && (
+                </div>
+              ) : (
+                <>
+                  {step === 'id' && card && (
                     <>
-                      <p>{t('keep')}</p>
-                      <button onClick={() => window.print()}>
-                        {t('print')}
+                      <div className="printable">
+                        <h2>{card.name}</h2>
+                        {card.qr && <img src={card.qr} alt={t('id')} />}
+                        <code>{card.code}</code>
+                        {card.last && (
+                          <p>
+                            {t('last')}: {card.last}
+                          </p>
+                        )}
+                      </div>
+                      {card.qr && (
+                        <>
+                          <p>{t('keep')}</p>
+                          <div className="actions">
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                            >
+                              <Printer size={20} aria-hidden="true" />
+                              {t('print')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadImage(
+                                  card.qr,
+                                  `medichain-id-${card.code}.png`,
+                                )
+                              }
+                            >
+                              <Download size={20} aria-hidden="true" />
+                              {t('download')}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                      <button
+                        className="primary wide"
+                        onClick={() => move('consent')}
+                      >
+                        {t('confirm')}
                       </button>
                     </>
                   )}
-                  <button
-                    className="primary wide"
-                    onClick={() => move('consent')}
-                  >
-                    {t('confirm')}
-                  </button>
-                </>
-              )}
-              {q?.type === 'many' && <p>{t('multi')}</p>}
-              {choices.length > 0 && (
-                <div className={'choices ' + (step === 'pain' ? 'scale' : '')}>
-                  {choices.map((v) => (
-                    <button
-                      key={v}
-                      aria-pressed={picked.includes(v)}
-                      onClick={() => choose(v)}
+                  {q?.type === 'many' && <p>{t('multi')}</p>}
+                  {choices.length > 0 && (
+                    <div
+                      className={'choices ' + (step === 'pain' ? 'scale' : '')}
                     >
-                      {picked.includes(v) ? '✓ ' : ''}
-                      {display(v)}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {q?.type === 'many' && (
-                <button
-                  className="primary wide"
-                  disabled={!picked.length}
-                  onClick={() => answer(picked)}
-                >
-                  {t('next')}
-                </button>
-              )}
-              {step === 'code' && <Scanner done={field} t={t} />}
-              {!choices.length && (q || order.includes(step)) && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (value.trim()) choose(value.trim());
-                  }}
-                >
-                  <input
-                    aria-label={t(step)}
-                    autoComplete="off"
-                    maxLength={
-                      step === 'mobile' ? 10 : step === 'name' ? 80 : 250
-                    }
-                    inputMode={
-                      step === 'temp' ? 'decimal' : numeric ? 'numeric' : 'text'
-                    }
-                    value={value}
-                    onFocus={voice.stop}
-                    onChange={(e) => set(e.target.value)}
-                  />
-                  <div className="actions">
-                    {q?.type === 'text' &&
-                      step !== 'describe' &&
-                      step !== 'since' &&
-                      step !== 'where' && (
-                        <button type="button" onClick={() => choose('none')}>
-                          {t('none')}
+                      {choices.map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          aria-pressed={picked.includes(v)}
+                          onClick={() => choose(v)}
+                        >
+                          {picked.includes(v) && (
+                            <Check size={20} aria-hidden="true" />
+                          )}
+                          {display(v)}
                         </button>
-                      )}
-                    {step === 'temp' && (
-                      <button type="button" onClick={() => choose('unknown')}>
-                        {t('unknown')}
-                      </button>
-                    )}
-                    <button className="primary" disabled={!value.trim()}>
+                      ))}
+                    </div>
+                  )}
+                  {q?.type === 'many' && (
+                    <button
+                      className="primary wide"
+                      disabled={!picked.length}
+                      onClick={() => answer(picked)}
+                    >
                       {t('next')}
                     </button>
-                  </div>
-                </form>
-              )}
-              {step === 'review' && (
-                <>
-                  {list.map((v) => (
-                    <div className="row" key={v.id}>
-                      <div>
-                        {t(v.id)}
-                        <strong>{answerText(v.id)}</strong>
-                      </div>
-                      <button
-                        onClick={() => {
-                          edit(true);
-                          move(v.id);
-                        }}
-                      >
-                        {t('change')}
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    className="primary wide"
-                    onClick={() => void task(() => progress(answers, true))}
-                  >
-                    {t('confirm')}
-                  </button>
-                </>
-              )}
-              {step === 'ticket' && ticket && (
-                <>
-                  <div className="printable">
-                    <strong className="number">{ticket.tokenNumber}</strong>
-                    {t('gm')}
-                    <img src={ticket.qrImage} alt={t('ticket')} />
-                    <div className="stats">
-                      <div>
-                        {t('ahead')}
-                        <strong>{ticket.ahead}</strong>
-                      </div>
-                      <div>
-                        {t('wait')}
-                        <strong>
-                          {range
-                            ? range.max === 0
-                              ? '< 5'
-                              : `${range.min}–${range.max}`
-                            : '—'}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="actions">
-                    <button onClick={() => window.print()}>{t('print')}</button>
-                    <button className="primary" onClick={finish}>
-                      {t('finish')}
+                  )}
+                  {step === 'problem' && (
+                    <button
+                      type="button"
+                      className="wide"
+                      onClick={() => move('tell')}
+                    >
+                      <Mic size={20} aria-hidden="true" />
+                      {t('useTell')}
                     </button>
-                  </div>
+                  )}
+                  {step === 'code' && <Scanner done={field} t={t} />}
+                  {!choices.length && (q || order.includes(step)) && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (value.trim()) choose(value.trim());
+                      }}
+                    >
+                      {textBox}
+                      {pad}
+                      <div className="actions">
+                        {q?.type === 'text' &&
+                          step !== 'describe' &&
+                          step !== 'since' &&
+                          step !== 'where' && (
+                            <button
+                              type="button"
+                              onClick={() => choose('none')}
+                            >
+                              {t('none')}
+                            </button>
+                          )}
+                        {step === 'temp' && (
+                          <button
+                            type="button"
+                            onClick={() => choose('unknown')}
+                          >
+                            {t('unknown')}
+                          </button>
+                        )}
+                        <button className="primary" disabled={!value.trim()}>
+                          {t('next')}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {step === 'review' && (
+                    <>
+                      {list.map((v) => (
+                        <div className="row" key={v.id}>
+                          <div>
+                            {t(v.id)}
+                            <strong>{answerText(v.id)}</strong>
+                          </div>
+                          <button
+                            onClick={() => {
+                              edit(true);
+                              move(v.id);
+                            }}
+                          >
+                            {t('change')}
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        className="primary wide"
+                        onClick={() => void task(() => progress(answers, true))}
+                      >
+                        {t('confirm')}
+                      </button>
+                    </>
+                  )}
+                  {step === 'ticket' && ticket && (
+                    <>
+                      <div className="printable">
+                        <strong className="number">{ticket.tokenNumber}</strong>
+                        {t('gm')}
+                        <img src={ticket.qrImage} alt={t('ticket')} />
+                        <div className="stats">
+                          <div>
+                            {t('ahead')}
+                            <strong>{ticket.ahead}</strong>
+                          </div>
+                          <div>
+                            {t('wait')}
+                            <strong>
+                              {range
+                                ? range.max === 0
+                                  ? '< 5'
+                                  : `${range.min}–${range.max}`
+                                : '—'}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="actions">
+                        <button type="button" onClick={() => window.print()}>
+                          <Printer size={20} aria-hidden="true" />
+                          {t('print')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadImage(
+                              ticket.qrImage,
+                              `medichain-ticket-${ticket.tokenNumber ?? 'op'}.png`,
+                            )
+                          }
+                        >
+                          <Download size={20} aria-hidden="true" />
+                          {t('download')}
+                        </button>
+                        <button
+                          type="button"
+                          className="primary"
+                          onClick={finish}
+                        >
+                          {t('finish')}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
             </fieldset>
-            {busy && <p role="status">•••</p>}
-            {error && <p role="alert">{t(error)}</p>}
+            {busy && (
+              <p className="statusText" role="status">
+                <Loader2 size={18} aria-hidden="true" />
+              </p>
+            )}
           </section>
         )}
         {help && (
@@ -605,6 +962,7 @@ function Session({ reset }: { reset: () => void }) {
         )}
         {idle && (
           <button
+            type="button"
             className="warning"
             role="alert"
             onClick={() => warning(false)}
@@ -614,10 +972,16 @@ function Session({ reset }: { reset: () => void }) {
         )}
       </main>
       <footer>
-        <button disabled={busy || step === 'start'} onClick={back}>
-          ← {t('back')}
+        <button
+          type="button"
+          disabled={busy || step === 'start'}
+          onClick={back}
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+          {t('back')}
         </button>
         <button
+          type="button"
           onClick={() => {
             if (step === 'start') {
               window.speechSynthesis?.speak(
@@ -626,9 +990,13 @@ function Session({ reset }: { reset: () => void }) {
             } else voice.repeat();
           }}
         >
-          ↻ {t('repeat')}
+          <RotateCcw size={20} aria-hidden="true" />
+          {t('repeatQuestion')}
         </button>
-        <button onClick={() => showHelp(!help)}>ⓘ {t('help')}</button>
+        <button type="button" onClick={() => showHelp(!help)}>
+          <HelpCircle size={20} aria-hidden="true" />
+          {t('help')}
+        </button>
       </footer>
     </div>
   );

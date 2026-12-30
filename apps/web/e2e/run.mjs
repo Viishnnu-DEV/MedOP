@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { URL } from 'node:url';
@@ -19,8 +21,8 @@ function run(args, cwd, overrides = {}) {
   });
   if (c.status !== 0) throw Error('Browser smoke check failed.');
 }
-try {
-  run(['scripts/dev.mjs', '--e2e', '--reset'], root);
+const cardDir = mkdtempSync(resolve(tmpdir(), 'op-synthetic-cards-'));
+function browser(phase) {
   run(
     [
       require.resolve('@playwright/test/cli'),
@@ -29,10 +31,22 @@ try {
       'e2e/playwright.config.ts',
     ],
     resolve(root, 'apps/web'),
+    { env: { ...env, CARD_PHASE: phase, CARD_DIR: cardDir } },
   );
+}
+try {
+  run(['scripts/dev.mjs', '--e2e', '--reset'], root);
+  if (!env.CARDS_ONLY) browser('');
+  if (env.OP_MEASURE !== '1' && env.ONE_ONLY !== '1') {
+    // Separate Playwright sessions restart Express, Vite and Hardhat. Both
+    // runs use the same isolated Postgres schema and the printed QR images.
+    browser('create');
+    browser('return');
+  }
 } catch {
   process.exitCode = 1;
 } finally {
+  rmSync(cardDir, { recursive: true, force: true });
   const url = new URL(env.DATABASE_URL);
   url.searchParams.set('schema', schema);
   run(

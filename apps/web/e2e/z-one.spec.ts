@@ -30,13 +30,14 @@ async function fever(p: Page, lang: Lang) {
   await click(p, ['English', 'தமிழ்', 'മലയാളം', 'हिन्दी'][i]!);
   await tap('no');
   await fill('Demo One ' + lang);
-  await fill('31');
   await fill(String(new Date().getFullYear() - 31));
   await tap('female');
   await fill('000000000' + i);
   const qr = await p.locator('img').getAttribute('src');
   await tap('confirm');
   await tap('yes');
+  await expect(p.locator('h1')).toHaveText(words.tell[i]!);
+  await tap('useTouch');
   await expect(p.locator('h1')).toHaveText(label('problem', lang));
   if (lang === 'ta' || lang === 'en') await snap(p, lang);
   await tap('fever');
@@ -59,10 +60,25 @@ test('One: touch fever, live assigned doctor, verification, correction, scanned 
 }) => {
   const d = await browser.newPage({ viewport: { width: 1280, height: 960 } });
   await open(d, '/doctor');
-  await d.getByLabel('Email').fill('doctor.gm@demo.test');
-  await d.getByLabel('Password').fill('Demo@12345');
+  await expect(d).toHaveURL(/\/doctor\/login$/);
+  await d.getByLabel('Username or Email').fill('doctor.gm@demo.test');
+  await d.getByLabel('Password', { exact: true }).fill('wrong-pass');
+  await click(d, 'Show password');
+  await expect(d.getByLabel('Password', { exact: true })).toHaveAttribute(
+    'type',
+    'text',
+  );
+  await click(d, 'Hide password');
+  await click(d, 'Sign in');
+  await expect(d.getByRole('alert')).toContainText(/Unable to sign in/i);
+  await d.getByLabel('Password', { exact: true }).fill('Demo@12345');
   await click(d, 'Sign in');
   await expect(d.getByText('Today’s queue')).toBeVisible();
+  await expect(d).toHaveURL(/\/doctor$/);
+  await expect(d.getByLabel("Today's counts")).toBeVisible();
+  for (const f of ['All', 'Emergency', 'Waiting', 'Completed']) {
+    await expect(d.getByRole('button', { name: f, exact: true })).toBeVisible();
+  }
   await open(p);
   await snap(p, 'welcome');
   const card = await fever(p, 'en');
@@ -70,6 +86,11 @@ test('One: touch fever, live assigned doctor, verification, correction, scanned 
   await expect(p.getByRole('button', { name: 'Finish' })).toBeInViewport({
     ratio: 1,
   });
+  await expect(p.getByRole('button', { name: 'Download' })).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Slower voice' })).toBeVisible();
+  await expect(
+    p.getByRole('button', { name: 'Repeat question' }),
+  ).toBeVisible();
   expect(
     await p.evaluate(
       () =>
@@ -81,7 +102,9 @@ test('One: touch fever, live assigned doctor, verification, correction, scanned 
   await snap(p, 'ticket');
   const button = d.locator('aside button').filter({ hasText: number });
   await button.click();
-  await expect(d.getByText(/Demo One en/)).toBeVisible();
+  await expect(
+    d.locator('article h2').filter({ hasText: /Demo One en/ }),
+  ).toBeVisible();
   await expect(
     d.locator('.line').filter({ hasText: 'How many days?' }).locator('strong'),
   ).toHaveText('3');
@@ -94,9 +117,13 @@ test('One: touch fever, live assigned doctor, verification, correction, scanned 
   }
   await click(d, 'Start consultation');
   await d.getByLabel('Doctor notes').fill('Reviewed with demo patient');
+  await d.getByLabel('Prescription').fill('Paracetamol 500mg TDS');
+  await expect(d.getByRole('button', { name: 'Print summary' })).toBeVisible();
   await click(d, 'Verify and save');
   await expect(d.getByText(/Verified · Version 1/)).toBeVisible();
-  await expect(d.getByText(/✓ Sealed/)).toBeVisible({ timeout: 35000 });
+  await expect(d.getByText('Sealed', { exact: true })).toBeVisible({
+    timeout: 35000,
+  });
   await click(d, 'Check record');
   await expect(d.locator('output')).toHaveText('Unchanged');
   await snap(d, 'doctor');
@@ -120,22 +147,48 @@ test('One: touch fever, live assigned doctor, verification, correction, scanned 
   await expect(p.getByText(/Last visit/)).toBeVisible();
   await click(p, 'Confirm');
   await click(p, 'Yes');
+  await expect(p.locator('h1')).toHaveText(label('changes', 'en'));
+  await click(p, 'No');
   await click(p, 'Chest pain');
   await expect(d.getByRole('button', { name: 'Acknowledge' })).toBeVisible({
     timeout: 5000,
   });
   await expect(p.getByText(/Please tell hospital staff/)).toBeVisible();
   await click(d, 'Review');
-  await expect(d.locator('.history summary')).toContainText('(2)');
+  await expect(d.locator('.history > summary')).toContainText('(2)');
   await snap(d, 'alert');
   await click(d, 'Acknowledge');
   await click(d, 'Move first');
   await d.getByLabel('Reason').fill('Reviewed at desk');
   await click(d, 'Confirm move');
   await expect(d.getByText('Move first')).toHaveCount(0);
-  await d.locator('.history summary').click();
+  await d.locator('.history > summary').click();
   await expect(d.getByText('Reviewed with demo patient')).toBeVisible();
+  await click(d, 'Sign out');
+  await expect(d).toHaveURL(/\/doctor\/login$/);
+  await d.goto('/doctor');
+  await expect(d).toHaveURL(/\/doctor\/login$/);
   await d.close();
+});
+test('Home page: Patient Check-in, Doctor Login link, How it works, and demo notice', async ({
+  page,
+}) => {
+  await open(page, '/');
+  await expect(
+    page.getByRole('heading', { name: 'MediChain OP' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Patient Check-in' }),
+  ).toHaveAttribute('href', '/kiosk');
+  await expect(
+    page.getByRole('link', { name: 'Doctor Login' }),
+  ).toHaveAttribute('href', '/doctor/login');
+  await expect(page.getByText('1. Speak')).toBeVisible();
+  await expect(page.getByText('2. Get ticket')).toBeVisible();
+  await expect(page.getByText('3. See doctor')).toBeVisible();
+  await expect(
+    page.getByText('Demo only. Do not enter real patient information.'),
+  ).toBeVisible();
 });
 for (const lang of languages.slice(1))
   test(`One: complete touch check-in in ${lang}`, async ({ page }) => {
@@ -171,6 +224,9 @@ test('One: browser fallback finishes playback before listening, confirms speech 
   await page.addInitScript(() => {
     let playing = false,
       calls = 0;
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      value: class {},
+    });
     Object.defineProperty(window, 'speechSynthesis', {
       value: {
         speak(u: SpeechSynthesisUtterance) {
@@ -182,6 +238,9 @@ test('One: browser fallback finishes playback before listening, confirms speech 
         },
         cancel() {
           playing = false;
+        },
+        getVoices() {
+          return ['en', 'ta', 'ml', 'hi'].map((l) => ({ lang: l + '-IN' }));
         },
       },
     });
@@ -205,10 +264,12 @@ test('One: browser fallback finishes playback before listening, confirms speech 
   await open(page);
   await click(page, /Tap to start/);
   await expect(page.locator('.heard')).toContainText('You said: English');
-  await click(page, 'Yes');
+  await click(page, 'Correct');
   await expect(page.locator('h1')).toHaveText(words.card[0]!);
   await expect(page.locator('body')).toHaveAttribute('data-calls', '3');
-  await expect(page.locator('.assist')).toHaveText('Touch only');
+  await expect(page.locator('.assist button').first()).toHaveText(
+    'Touch only',
+  );
   await click(page, 'No');
   await expect(page.locator('h1')).toHaveText(words.name[0]!);
 });

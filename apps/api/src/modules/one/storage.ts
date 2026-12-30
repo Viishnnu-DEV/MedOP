@@ -7,6 +7,7 @@ import type {
   VisitEntry,
 } from '@prisma/client';
 import {
+  basics,
   label,
   plan,
   type Answers,
@@ -48,12 +49,17 @@ export const identity = (row: HospitalCard) =>
     'hospital-card',
   ) as Person;
 export type State = {
+  previous?: string;
+  carried?: Chart['lines'];
+  answerLang?: Record<string, Lang>;
   share?: boolean;
   submitted: boolean;
   lang: Lang;
   answers: Answers;
   alerts: Chart['alerts'];
   translations: Record<string, string>;
+  tellText?: string;
+  triggerWords?: string;
 };
 type Meta = Pick<KioskDraft, 'id' | 'cardId' | 'createdAt' | 'revision'>;
 const context = (d: Meta) => ({ ...d, tokenId: d.cardId, step: d.revision });
@@ -62,15 +68,28 @@ export const encrypt = (d: Meta, state: State) =>
 export const decrypt = (d: KioskDraft) =>
   openEnvelope({ ...context(d), envelope: d.envelope }, 'kiosk-draft') as State;
 export function reported(d: KioskDraft & { card: HospitalCard }): Chart {
-  const { name, age } = identity(d.card);
-  const { lang, answers, alerts, submitted, translations } = decrypt(d);
-  const lines = plan(answers).flatMap((q) => {
+  const { name, year } = identity(d.card);
+  const age = new Date().getFullYear() - year;
+  const {
+    lang,
+    answers,
+    alerts,
+    submitted,
+    translations,
+    previous,
+    carried,
+    answerLang,
+    tellText,
+    triggerWords,
+  } = decrypt(d);
+  const lines: Chart['lines'] = plan(answers, !!previous).flatMap((q) => {
     const values = answers[q.id];
     if (!values) return [];
     const free = q.type === 'text' && values[0] !== 'none';
+    const originalLang = answerLang?.[q.id] ?? lang;
     const original = free
       ? values[0]!
-      : values.map((v) => label(v, lang)).join(', ');
+      : values.map((v) => label(v, originalLang)).join(', ');
     const translated = free && !!translations[q.id];
     return [
       {
@@ -81,10 +100,28 @@ export function reported(d: KioskDraft & { card: HospitalCard }): Chart {
           ? (translations[q.id] ?? original)
           : values.map((v) => label(v)).join(', '),
         translated,
-        untranslated: free && lang !== 'en' && !translated,
+        untranslated: free && originalLang !== 'en' && !translated,
       },
     ];
   });
+  if (answers.changes?.[0] === 'no' || answers.changedItems?.length) {
+    for (const line of carried ?? []) {
+      const item = basics.get(line.key);
+      if (item && !answers.changedItems?.includes(item))
+        lines.push({ ...line, question: label(line.key) + ' (unchanged)' });
+    }
+  }
+  const findVal = (key: string) =>
+    lines.find((l) => l.key === key)?.english ?? 'Not told';
+  const changedSinceLast = answers.changedItems?.length
+    ? answers.changedItems.map((k) => label(k))
+    : undefined;
+  const duration = answers.days?.[0]
+    ? `${answers.days[0]} day(s)`
+    : (answers.since?.[0] ?? 'Not told');
+  const tellEnglish = tellText
+    ? (translations.tell ?? (lang === 'en' ? tellText : tellText))
+    : undefined;
   return {
     name,
     age,
@@ -95,6 +132,15 @@ export function reported(d: KioskDraft & { card: HospitalCard }): Chart {
     submitted,
     notes: '',
     version: 0,
+    ...(tellText ? { tellText, tellEnglish } : {}),
+    ...(triggerWords ? { triggerWords } : {}),
+    ...(changedSinceLast ? { changedSinceLast } : {}),
+    summary: {
+      problem: findVal('problem'),
+      duration,
+      allergies: findVal('allergies'),
+      medicines: findVal('medicines'),
+    },
   };
 }
 export const chartHash = (salt: string, envelope: string) =>

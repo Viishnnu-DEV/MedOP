@@ -99,11 +99,32 @@
       "for": ["other"],
       "options": ["yes", "no"]
     },
+    { "id": "changes", "type": "choice", "options": ["yes", "no"] },
+    {
+      "id": "changedItems",
+      "type": "many",
+      "options": ["illnessList", "medicineList", "allergyList"]
+    },
     { "id": "history", "type": "text" },
     { "id": "medicines", "type": "text" },
     { "id": "allergies", "type": "text" }
   ],
   "labels": {
+    "changes": [
+      "Any change in your medicines, allergies or illnesses?",
+      "உங்கள் மருந்துகள், ஒவ்வாமைகள் அல்லது நோய்களில் மாற்றம் உள்ளதா?",
+      "മരുന്നുകൾ, അലർജികൾ അല്ലെങ്കിൽ രോഗങ്ങളിൽ മാറ്റമുണ്ടോ?",
+      "क्या आपकी दवाओं, एलर्जी या बीमारियों में कोई बदलाव है?"
+    ],
+    "changedItems": [
+      "What has changed?",
+      "எதில் மாற்றம் உள்ளது?",
+      "എന്തിലാണ് മാറ്റം?",
+      "क्या बदला है?"
+    ],
+    "illnessList": ["Illnesses", "நோய்கள்", "രോഗങ്ങൾ", "बीमारियाँ"],
+    "medicineList": ["Medicines", "மருந்துகள்", "മരുന്നുകൾ", "दवाएँ"],
+    "allergyList": ["Allergies", "ஒவ்வாமைகள்", "അലർജികൾ", "एलर्जी"],
     "problem": [
       "What is your problem today?",
       "இன்று உங்களுக்கு என்ன பிரச்சனை?",
@@ -174,9 +195,9 @@
     ],
     "temp": [
       "Temperature in °C, if known?",
-      "தெரிந்தால் வெப்பநிலை °C?",
-      "അറിയാമെങ്കിൽ താപനില °C?",
-      "तापमान °C में, यदि पता है?"
+      "தெரிந்தால் வெப்பநிலை செல்சியஸில்?",
+      "അറിയാമെങ്കിൽ താപനില സെൽഷ്യസിൽ?",
+      "तापमान सेल्सियस में, यदि पता है?"
     ],
     "unknown": ["Not sure", "தெரியவில்லை", "അറിയില്ല", "पता नहीं"],
     "feverSigns": [

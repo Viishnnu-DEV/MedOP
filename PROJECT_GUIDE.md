@@ -1,4 +1,4 @@
-# MediChain OP — complete project guide
+# MEDRECALL · MediChain OP — complete project and workflow guide
 
 **A Privacy-Conscious, Blockchain-Verified Outpatient Token and Queue Management System.**
 
@@ -6,7 +6,26 @@ MediChain OP gives patients a digital place in a hospital outpatient queue. Rece
 
 This is a **synthetic-data proof of concept**. Use invented details only. Optional encrypted intake stores synthetic medical records. Five demo screening questions can alert assigned staff. Bundled synthetic documents use deterministic mock results. Other scans use local English OCR; extracted values stay unverified until a doctor confirms them. The rules are not clinically approved and do not determine queue order, diagnoses or treatment. Patients do not need a wallet.
 
+## Project overview
+
 **Simple Mode is the default.** Start at `/` or a department poster for guest access, `/kiosk` for a shared device or `/login` for staff. See [Simple Mode from check-in to verification](docs/DEMO.md#simple-mode). The account-based workspaces, optional tools and historical screenshots described below are available through **Advanced**.
+
+**Purpose:** give a patient one place to request a hospital outpatient visit, follow the queue, share optional information with assigned staff and obtain a visit summary. The hospital can operate the queue even when the blockchain is unavailable. Later, an auditor can independently compare recorded event commitments with the configured contract.
+
+**Two ways to use this guide:** for a presentation, start with [the complete visit](#2-complete-a-visit) and follow one ticket through every handoff. For development, start with [installation](#1-install-and-start), then see the architecture, database, API and test sections. All steps work from the written instructions; linked screenshots and source files are supplementary.
+
+| Project layer | What it adds | Example result |
+|---|---|---|
+| MediChain OP | Outpatient tickets, queue actions, QR verification and audit commitments | A patient can track `GM-014`; an auditor can check its completion event |
+| Ticket × Ledger | Dependents, holds, notices, public display, reports, receipts and accessibility | A parent can request a child's ticket; the public screen shows numbers |
+| MEDRECALL 1 | Hospital/profile permissions and assigned nurse access | A grant for Myself does not grant access for a dependent |
+| MEDRECALL 2 | Resumable intake, body area, pain score and explicit screening answers | An answer can alert assigned staff without moving the ticket |
+| MEDRECALL 3 | Vitals, reasoned manual movement, doctor review and notes | A correction retains the original value |
+| MEDRECALL 4 | Encrypted scans, local optical character recognition (OCR) and review | Printed text is proposed for confirmation |
+| MEDRECALL 5 | Document integrity, typed doctor signatures and optional wallet login | A private proof can be checked during a visit |
+| MEDRECALL 6 | AYUSH history, visit summary, simulated ABHA and FHIR R4 export | The owner downloads a JSON record for one visit |
+
+**Scope:** the system manages an outpatient queue, not appointments at guaranteed times. A ticket is a place in a line, not a transferable asset. The system does not diagnose, prescribe, make emergency decisions, collect payments or connect to a national health registry.
 
 ## Contents
 
@@ -24,6 +43,8 @@ This is a **synthetic-data proof of concept**. Use invented details only. Option
 10. [Security, privacy and retention](#10-security-privacy-and-retention)
 11. [Tests and maintenance](#11-tests-and-maintenance)
 12. [Troubleshooting and deployment](#12-troubleshooting-and-deployment)
+
+**Workflow shortcuts:** [Patient access](#patient-access-and-visit-preparation) · [Clinical handoff](#clinical-handoff) · [Scans](#private-scans-and-text-review) · [Wallet and proofs](#wallet-and-private-verification) · [Export](#completed-visit-and-export) · [Exceptions](#alternate-paths-and-exceptions) · [Role boundaries](#who-can-do-what)
 
 ## 1. Install and start
 
@@ -59,6 +80,33 @@ Hardhat history is in memory. Database rows can outlive the local chain. Reseedi
 
 ## 2. Complete a visit
 
+```mermaid
+flowchart TD
+  A[Patient signs in] --> B[Choose profile and department]
+  R[Reception looks up or registers walk-in] --> C[Issue ticket]
+  B --> C
+  C --> D[Live queue and QR]
+  D --> E{Share optional visit information?}
+  E -->|Yes| F[Check permissions and collect answers or scans]
+  E -->|No| G[Reception checks ticket and records arrival]
+  F --> G
+  F -->|Explicit screening answer| H[Assigned staff review alert]
+  G --> I[Nurse records permitted measurements]
+  H --> I
+  G --> J[Doctor calls next and starts visit]
+  I --> J
+  J --> K[Review permitted data and save notes]
+  K --> L[Optional signature and proof check]
+  L --> M[Complete visit]
+  J --> M
+  M --> N[Patient feedback and public audit receipt]
+  M --> O[Owner summary and consent-gated FHIR download]
+  M --> P[Worker batches completion event]
+  P --> Q[Auditor verifies proof against contract]
+```
+
+The diagram shows a typical handoff. Reception arrival, nurse measurements, the clinical forms and signing are optional for the queue. Anchoring runs throughout the visit; staff do not have to wait for a confirmation to call a patient.
+
 All accounts below are synthetic. The local seed password is `Demo@12345`. Use separate browser profiles or sign out when changing roles. Tabs in one profile generally share cookies.
 
 | Account | Role | Try first |
@@ -83,7 +131,118 @@ All accounts below are synthetic. The local seed password is `Demo@12345`. Use s
 7. As admin, locate the queue events and choose **Run anchoring now**. Wait for a confirmed batch. The automatic worker may already have picked up events.
 8. As auditor, find `CONSULTATION_COMPLETED`, select **Verify event**, compare the calculated and on-chain roots, then **Verify batch**. Print the batch report if needed. Reopen the receipt for updated results.
 
+### Patient access and visit preparation
+
+For the **full clinical demonstration**, repeat the core visit above but perform the steps below before the doctor completes it. Keep the **same ticket number** across patient, reception, nurse and doctor sessions.
+
+1. **Enter the application.** On the host computer open [Sign in](http://localhost:5173/login) or [Create patient account](http://localhost:5173/register). A new user receives the patient role, never a staff role. A returning patient uses their credentials or an already linked patient wallet. A phone needs a reachable, configured app origin; the computer's `localhost` URL will not work on the phone.
+2. **Choose who is visiting.** Use **My desk** for yourself or create an owned dependent with a fictional nickname. The account holder acts for that profile. A dependent does not receive a separate login. Check the selected profile again before submitting.
+3. **Choose permissions.** Open **Manage permissions**, select DemoCare Hospital and the same profile. For the complete demonstration grant the four permissions below. A queue-only visitor can skip them.
+4. **Request the ticket.** Choose **General Medicine → Request token**. If arriving from a department poster, confirm the preselected destination. Use **Your tokens** to resume an existing visit instead of requesting a duplicate. A ticket number is unique within its department and service date, not a permanent patient identifier.
+5. **Open Visit questionnaire.** Answer the screening questions, select a body area using the map or list, enter pain on the 0–10 scale, then provide fictional complaint, history, medicines and allergies. Reload to resume saved progress. Browser dictation, where available, is optional; read the transcript before saving.
+6. **Optional AYUSH history.** While waiting or called, open **AYUSH & FHIR export**. Select `Siddha`, enter `Demo practice`, `Demo product K` and `17 days`, then **Save AYUSH details**. Submit once per visit. A doctor can review individual values later. This records what the patient reports, not a recommendation.
+7. **Optional scans.** Follow [the upload steps](#private-scans-and-text-review). Return to the live ticket, enable browser alerts if desired and watch the last-updated time. Keep the QR available for reception.
+
+| Permission | What it enables | What to check when withdrawn |
+|---|---|---|
+| Visit questionnaire | Saved intake with care-team permission; owner summary and export | New questionnaire access and owner export are blocked |
+| Care team access | Assigned clinical review, screening and new AYUSH submission with the questionnaire grant | Staff access closes; the owner can still export with current questionnaire permission |
+| Document storage | Save and access permitted scans | Scan access is blocked |
+| Read text from documents | Extraction and access to extracted values with storage permission | Extracted text is unavailable; storage alone is not OCR consent |
+
+To test withdrawal, change one decision, refresh the affected screen and inspect **Manage permissions → history**. Grant and withdrawal are separate historical records. After anchoring, **Verify record** can confirm both. A valid old grant is not evidence of current permission. Withdrawal does not erase earlier downloads.
+
+### Clinical handoff
+
+| Step | Who and where | Input or action | Expected result |
+|---|---|---|---|
+| 1 | Patient → questionnaire | Use the fictional test answer **Yes** to chest pain, **No** to the other screening questions | The patient sees “Please tell hospital staff now. Do not wait for your token.” Assigned staff see an alert. The line stays in the same order. |
+| 2 | Nurse or doctor → alerts | Acknowledge the alert once | Both desks can see the response time. An unanswered alert can show a reminder after 90 seconds on a subsequent poll. |
+| 3 | Reception → General Medicine | Search by token, scan the QR or paste the reference, follow the separate identity procedure, mark arrived | Arrival is visible to staff. Status remains `WAITING` if nobody has called the ticket. |
+| 4 | Nurse → **Vitals & escalation** | Enter pulse `70` and temperature `36.7`; leave unmeasured fields blank | Saved values show `70 bpm` and `36.7 °C`. Supply both blood pressure fields together if recording blood pressure. |
+| 5 | Doctor → assigned queue | **Call next**, check the called number, then **Start consultation** | The patient sees `CALLED`, then `IN_CONSULTATION`. Only review the matching visit. |
+| 6 | Doctor → **Review visit** | Review alerts, allergies, responses and vitals. Change Products to `Reviewed product K` and choose **Verify** on that row | A doctor-verified value appears alongside the original `Demo product K`. |
+| 7 | Doctor → notes | Enter `Synthetic assessment` and `Synthetic follow-up`, then **Save notes** | The saved visit includes those entries. Review scans and optionally sign before completing. |
+| 8 | Doctor → **Complete consultation** | Confirm completion after private checks | The status is `COMPLETED`. Active clinical access closes. The patient can return to the completed ticket. |
+
+**Screening logic:** the five structured questions cover chest pain, face drooping, arm weakness, speech difficulty and severe breathlessness. The demonstration rules use explicit answers, not free text, OCR, pain scores or measured values. Staff acknowledgement records a response; it does not change the patient's position or make a diagnosis.
+
+**Provenance:** `Patient Reported` means the patient supplied the information. `Hospital Recorded` identifies staff measurements. `AI Extracted` is a proposed reading from a document. `Doctor Verified` records an explicit review action. Verification of an individual value, a wallet signature on saved notes and a blockchain integrity check are three different operations.
+
+### Private scans and text review
+
+1. On an active ticket, open **Private scans**, choose **Lab report**, select [the printed synthetic image](docs/screens/printed-sample.jpg) and **Save scan**. Alternatively, make a white image containing large printed text of your choice. The limit is six single-page PNG/JPEG scans per visit, each at most 2 MiB and 12 megapixels. A PDF or corrupt image is unsuitable.
+2. Open the reprocessed preview. Select **Read text from this scan**. For the linked image compare the result with `Synthetic Lab Report`, `Demo Sample 4728` and `Collection time 09:15`. A different printed image should yield its own text; recognition can be wrong.
+3. New images use a local Tesseract.js worker with packaged English data. The first 20 lines are considered. Lines below 60/100 confidence or above 400 characters are left blank for review. A busy reader or timeout may require a retry. The three built-in prescription, lab and discharge samples use fixed mock outputs identified by their file fingerprints.
+4. During consultation the assigned doctor opens **Review visit → Scans & documents**, compares the preview with the extracted text, edits if needed and selects **Verify** for the field. One doctor review per field preserves the original extraction. Patients cannot verify their own results. Nurses cannot open scans.
+
+### Wallet and private verification
+
+These optional steps need a compatible injected EVM wallet on the configured origin and local chain `31337`. Use separate disposable test accounts. Do not import the backend signer or use a funded wallet.
+
+1. Patient or doctor opens **Profile & help**, enters the account password and chooses **Link demo wallet**. Confirm the challenge. A linked patient can sign out and try **Patient wallet sign-in**. Doctors keep their staff login. Unlinking invalidates existing sessions.
+2. In an open consultation, the doctor saves the notes first, selects **Sign saved notes** and approves the EIP-712 typed challenge. It binds a digest to the action, origin, nonce and expiry. If the notes change, save and sign the new version separately.
+3. Admin chooses **Run anchoring now**, or waits for the worker. The doctor selects **Check doctor signature** and **Verify document integrity**. The patient can use **Verify visit** on the active ticket. Open **Proof details** to compare roots before completion.
+4. If the status is pending, wait for confirmation and check again. A signature authenticates a particular saved version; it does not validate the clinical accuracy of the text. Clinical contents, wallet login credentials and raw signatures are not published as patient data on the contract.
+
+### Completed visit and export
+
+Open **My desk → Your tokens → completed ticket**. Choose the output appropriate to the audience:
+
+| Output | Who can access it | What it contains |
+|---|---|---|
+| Visit receipt | Anyone holding the opaque receipt link | Minimized queue timeline, hashes and verification results; no clinical notes or manual movement reason |
+| AYUSH & FHIR export | Owner with current questionnaire permission | Private summary, original responses, corrections, measurements and saved notes |
+| Feedback | Owner of the completed ticket | 1–5 queue rating and optional short permitted operational comment; administrators see aggregates |
+| Batch report | Authorized auditor or administrator | Event hashes, proofs and verdicts for audit review |
+
+**ABHA sandbox:** choose **Link demo ID** if desired. The application derives a fictional `DEMO-…` identifier for the hospital, account and profile. The link decision applies to this visit. No real ABHA number, OTP, government lookup or national identity matching is involved. Choose **Unlink demo ID** and export again to omit the identifier.
+
+**FHIR R4** is a standard format for exchanging health information. Click **Download FHIR R4** and open `demo-visit.fhir.json` in a text editor. The file is a self-contained `Bundle` of type `collection`, with fresh UUID references. Check the following against the values entered above:
+
+| Resource | Expected result |
+|---|---|
+| `Patient` | Optional sandbox identifier only when linked; no account name or contact details |
+| `Encounter` | `finished` after completion; an active export reflects an ongoing visit |
+| `QuestionnaireResponse` | Original submitted responses, including `Demo product K` |
+| `Observation` | Reviewed `Reviewed product K` and available latest measurements such as pulse `70`, with appropriate units |
+| `ClinicalImpression` | Saved assessment and follow-up text |
+
+Resources without source data are omitted. Export is also available for today's active visit with permission. The file excludes scans, OCR results, queue operations, internal IDs, wallet details and blockchain proofs. Free text is included as entered. **The downloaded file is unencrypted.** Use invented data and remove local copies after the demonstration. This is a general R4 example, not an ABDM-certified exchange.
+
+### Alternate paths and exceptions
+
+| Scenario | Steps | Result |
+|---|---|---|
+| Walk-in without a ticket | Reception selects department → looks up a linked account by exact contact or hospital ID, or registers a synthetic walk-in → issues pass | The same queue and QR rules apply. An unlinked account can first self-request at that hospital. |
+| Department poster | Reception prints poster → patient scans → signs in → confirms request | The poster points to a department; scanning alone does not create a ticket. |
+| Lost or exposed QR | Patient selects **Replace QR code** → reception tests old then new reference | The previous reference is invalid. A ticket QR does not prove personal identity. |
+| Patient running late | Eligible patient requests once → reception approves or rejects | Approval gives a ten-minute hold without changing sequence; a held head may delay the next call. |
+| Manual order adjustment | Patient B requests first, A second → assigned nurse or doctor selects A → **Move ahead in queue** → records `Synthetic staff review` → confirms | A moves ahead of ordinary waiting tickets. Numbers stay unchanged. `ORDER_ADJUSTED` is audited; the encrypted reason is private. |
+| Wrong call or absence | Staff choose correction or no-show with an operational reason | The corrected call returns to waiting; a no-show can return only if policy allows. |
+| Cancelled visit | Patient cancels an owned waiting ticket with a reason | The ticket becomes terminal. A new request is subject to current issuance rules. |
+| Doctor unavailable | Doctor pauses calls, posts a delay and later resumes | Patients and the public display can see the announcement. Issuance is configured separately. |
+| Public waiting room | Staff open the department display, select full screen and optionally enable speech | The current and next five numbers are shown without names. Speech requires browser support. |
+| Connection lost | Reopen the saved pass in the same tab; reconnect and refresh | An offline snapshot can show a QR, but cannot confirm live status or authorize changes. |
+| Blockchain unavailable | Continue queue operations; admin checks network and retries after recovery | Events remain available for later anchoring. Do not describe an unavailable proof as verified. |
+
 ## 3. Use each workspace
+
+### Who can do what
+
+| Role | Primary workflow | Boundary |
+|---|---|---|
+| Patient | Request, track, consent, submit, retrieve and rate | Own account and owned dependent visits only |
+| Receptionist | Register walk-ins, issue, verify, record arrival and manage exceptions | Hospital operations; no doctor verification |
+| Nurse | Filter active numbers, acknowledge alerts, record vitals and justify movement | Assigned departments and permitted active visits; no document review or consultation completion |
+| Doctor | Call, consult, review, correct, sign and complete | Assigned departments; private actions require applicable consent and visit state |
+| Queue manager | Operate the department queue, configure rules and export reports | Operational status control does not confer clinical review rights |
+| Administrator | Configure hospital and staff, review analytics and initiate anchoring | Administrative access does not grant private clinical record access |
+| Auditor | Inspect minimized evidence and verify events or batches | No patient management or clinical content |
+
+### Nurse
+
+Choose an assigned department and filter **Waiting** or **Arrived**. Review alerts, acknowledge once, and open **Vitals & escalation** for the matching visit. Save only measured synthetic values. A filter does not change call order. If a simultaneous edit causes a conflict, reload the record before submitting another action.
 
 ### Patient
 
@@ -106,6 +265,11 @@ Managers can operate the queue, configure department rules, closed weekdays and 
 
 ### Administrator and auditor
 
+1. **Administrator setup:** open **Configuration**, select the hospital, configure active departments, service hours, daily limits and issuance. Create staff with the correct role, assign nurses/doctors to departments, then check their selectors in separate sessions. Deactivate an unused account rather than repurposing its history.
+2. **Manager operations:** select a department, set closed days or a holiday, choose the announcement and assistance settings, and check patient availability. Select a reporting date and export the daily CSV. Restore the department settings after a demonstration.
+3. **Admin monitoring:** inspect daily activity and feedback. Check **Private record anchors** for aggregate pending, confirmed and failed commitment counts. These database counts do not perform a new contract read.
+4. **Auditor review:** select an event, verify its hash, follow each sibling in the Merkle path and compare the calculated and contract roots. Verify the entire batch and print the report. Investigate discrepancies using the configured network, address and transaction history.
+
 Administrators manage hospital, department and staff settings. Deletion deactivates records to retain history. Review daily summaries, hourly load, wait by hour, estimate error, no-shows, busiest day and aggregate feedback. Insights use UTC; actual wait is issuance to first call. The estimate error is an absolute difference, not a measure of lateness.
 
 Auditors inspect minimized event history, anchor status, proofs and reports. They do not manage visits. Admins and auditors can enroll an authenticator under **Profile & help**. Save the setup key privately, confirm a six-digit code and expand **Use an authenticator code** on future sign-ins. Use a disposable synthetic account for enrollment demos.
@@ -123,6 +287,9 @@ View the updated landing page: [Light theme](docs/screens/landing-light.png) · 
 | `/profile` | Account, visit help and eligible authenticator settings |
 | `/permissions` | Patient decisions, profile and hospital selector, and private history |
 | `/intake/:id` | Optional questionnaire for an owned active token. Requires questionnaire and care-team grants. |
+| `/documents/:id` | Patient scan upload, preview, text reading and document review status |
+| `/verify-visit/:id` | Patient verification of permitted active-visit evidence |
+| `/exchange/:id` | Owner summary, AYUSH details, sandbox link and FHIR download |
 | `/v/:ref` | Staff verification of an opaque QR reference |
 | `/check-in/:id` | Public department poster destination |
 | `/display/:id` | Public number-only queue, announcements, optional speech and full screen |
@@ -172,6 +339,9 @@ Read `apps/api/prisma/schema.prisma` together with the SQL migrations. Prisma mo
 |---|---|
 | `User`, `Session`, `LoginBackoff` | Accounts, roles, password digests, refresh lifecycle and throttling |
 | `Hospital`, `Department`, `DoctorAssignment` | Scope, schedule, codes, limits and staff assignments |
+| `HospitalPatient` | Hospital-scoped patient link for reception lookup |
+| `IntakeAnswer`, `IntakeAcknowledgement` | Saved questionnaire steps and staff responses to screening alerts |
+| `ConsentProof` | Proof path for a recorded permission decision |
 | `DepartmentCounter`, `OpToken` | Department/date counter, sequence, status, QR digest, expiry and operational flags |
 | `VisitEntry` | Encrypted append-only measurements, manual escalation reasons, doctor reviews and notes |
 | `VisitDocument`, `DocumentEntry` | Encrypted scan bytes and metadata, plus append-only extraction results and one doctor correction per field |
@@ -200,6 +370,8 @@ Completed and cancelled are terminal. Correction, cancellation, requeue and no-s
 **Wait example:** three lower-sequence active tickets and a ten-minute average give a baseline of 30 minutes. The range is `0.7 × 30` to `1.4 × 30`, each rounded to five minutes: **20–40 minutes**. Recent completed consultations supply the average; otherwise the department default applies. Fewer than five samples gives low confidence, otherwise medium. With nobody ahead, the range is absent. Approximate — actual time may vary.
 
 ## 7. Audit and blockchain verification
+
+The application separates the original queue event format (v1), consent decisions (v2) and private document/signed-note commitments (v4). The steps below describe queue verification. Consent and private proofs use their own inputs and authorization, with the same root registry. No patient wallet is needed for server anchoring.
 
 1. Canonical event fields are `v`, `eventId`, `eventType`, `tokenRef`, `deptRef`, `oldStatus`, `newStatus`, `occurredAt`, in that order. The references are random. UTC time includes milliseconds. UTF-8 canonical JSON is hashed with Keccak-256.
 2. A database trigger protects event content. Only anchoring bookkeeping can change. The worker reserves pending events in deterministic order, keeping each batch within one hospital.
@@ -290,6 +462,9 @@ Never put a signing key, password or JWT secret in a `VITE_` variable. On anothe
 
 ## 10. Security, privacy and retention
 
+- The server checks role, hospital, assignment, profile ownership, current consent and visit status where applicable. A hidden button is not an access control. Clinical entries use authenticated AES-256-GCM encryption; corrections append a record rather than overwriting the source. Keep the encryption key separate from database backups.
+- Patient QR codes, public screens, operational notes, logs, realtime messages and public chain submissions must not contain clinical text. An encrypted database record does not make an exported file or a shared screenshot private.
+
 - Passwords use Argon2id. Sessions use HTTP-only cookies, short-lived access and rotated refresh credentials. Use HTTPS and secure cookies outside development. Login backoff, rate limits, Helmet, origin checks and a custom write header reduce abuse.
 - QR references use 32 random bytes. Only a SHA-256 digest and expiry are stored for verification. Rotation revokes the previous reference. A screenshot can remain on a disconnected device.
 - Names, contacts, patient IDs, actor identity, sequential ticket numbers and reason text are excluded from the canonical hash input. The contract stores no patient or clinical details.
@@ -324,7 +499,13 @@ Backend tests cover concurrency, ownership, role denial, state transitions, QR e
 
 For Lighthouse, build the web app first, then run `npm test -w @medichain/web` with the environment variable `OP_MEASURE=1` in a separate terminal. This replaces smoke tests for that invocation. Do not run the two suites concurrently. Compare results under equivalent device and network conditions.
 
-### Local verification snapshot — 24 December 2026
+### Phase 6 verification — 29 December 2026
+
+The recorded Phase 6 run at implementation commit `5bc984f` passed lint, strict type checking and **54 tests**: 42 API, five Playwright workflows, six contract tests and one shared test. The production web build passed with a large Three.js chunk warning. The browser workflow inspected the actual downloaded JSON for original and corrected values. Two generated bundles passed an R4 JSON schema check; terminology and national profiles were not validated.
+
+The local demo used PostgreSQL and Hardhat. Browser signing tests used a simulated injected provider with real typed signatures. A physical wallet extension, browser dictation, external ABHA services and a public testnet were not verified. See the [screenshot gallery](docs/screens/README.md) and [project handover](PROJECT_STATUS.md).
+
+### Earlier performance snapshot — 24 December 2026
 
 On Windows with Node 22.20.0, `npm run ci` passed lint, type checking, 21 API tests, four Playwright flows, six contract tests and one shared test. The production web build passed. Twelve sampled screen states passed the configured overflow and axe checks in light and dark themes. The repository targets Node 20.x; this run did not separately validate that runtime.
 
@@ -345,6 +526,9 @@ These are local measurements for two pages, not a guarantee of performance on ev
 | Request disabled or refused | Select hospital and open department; check UTC hours, holidays, daily cap and existing active visits |
 | No call possible | Check selected assignment, waiting tickets, pause state, active hold and concurrent staff actions |
 | QR missing or rejected | Return to the issuing tab or replace the QR; check expiry, status, staff scope and camera permissions |
+| Clinical controls unavailable | Check the hospital, dependent, current permissions, service date, staff assignments and visit status. Complete private review before closing the consultation. |
+| Scan text missing | Check both document permissions, image format, size and legibility. Retry a busy reader; inspect uncertain text manually. |
+| Export unavailable or incomplete | Use the owner's account and current questionnaire permission. Check that the visit is eligible and that measurements, answers and notes were actually saved. |
 | Live updates appear stale | Check connectivity, latest timestamp and polling; verify proxy support for WebSocket and SSE |
 | First number is not GM-014 | The counter may have been used already. Reset only a disposable demo if exact numbering matters |
 | Pending or unavailable verification | Inspect chain health, network, contract address, owner, confirmations and retry state |

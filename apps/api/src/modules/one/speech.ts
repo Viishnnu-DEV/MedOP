@@ -7,15 +7,32 @@ const {
   BHASHINI_USER_ID: userID,
   BHASHINI_API_KEY: ulcaApiKey,
   BHASHINI_PIPELINE_ID: pipelineId,
+  BHASHINI_INFERENCE_KEY: inferenceKey,
 } = process.env;
-const configured = !!(userID && ulcaApiKey && pipelineId);
+const INFERENCE_URL =
+  'https://dhruva-api.bhashini.gov.in/services/inference/pipeline';
+const configured = !!inferenceKey || !!(userID && ulcaApiKey && pipelineId);
 type Task = 'tts' | 'asr' | 'translation';
+const directServiceId = (taskType: Task, lang: Lang) => {
+  if (taskType === 'translation') return 'ai4bharat/indictrans-v2-all-gpu--t4';
+  if (taskType === 'tts')
+    return lang === 'en'
+      ? 'ai4bharat/indic-tts-coqui-misc-gpu--t4'
+      : lang === 'hi'
+        ? 'ai4bharat/indic-tts-coqui-indo_aryan-gpu--t4'
+        : 'ai4bharat/indic-tts-coqui-dravidian-gpu--t4';
+  return lang === 'en'
+    ? 'ai4bharat/whisper-medium-en--gpu--t4'
+    : lang === 'hi'
+      ? 'ai4bharat/conformer-hi-gpu--t4'
+      : 'ai4bharat/conformer-multilingual-dravidian-gpu--t4';
+};
 export interface SpeechProvider {
   run(task: Task, lang: Lang, value: string): Promise<string>;
 }
 const provider: SpeechProvider = {
   async run(taskType, sourceLanguage, value) {
-    if (!userID || !ulcaApiKey || !pipelineId) throw Error();
+    if (!configured) throw Error();
     const signal = AbortSignal.timeout(4500);
     async function post(
       url: string,
@@ -36,36 +53,61 @@ const provider: SpeechProvider = {
       sourceLanguage,
       ...(taskType === 'translation' ? { targetLanguage: 'en' } : {}),
     };
-    const info = await post(
-      'https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline',
-      { userID, ulcaApiKey },
-      {
-        pipelineTasks: [{ taskType, config: { language } }],
-        pipelineRequestConfig: { pipelineId },
-      },
-    );
-    const { callbackUrl, inferenceApiKey } = info.pipelineInferenceAPIEndPoint;
-    if (new URL(callbackUrl).origin !== 'https://dhruva-api.bhashini.gov.in')
+    let callbackUrl = INFERENCE_URL;
+    let authHeader: Record<string, string> = {};
+    let serviceId = directServiceId(taskType, sourceLanguage);
+    let gender = 'female';
+    if (inferenceKey) {
+      authHeader = { Authorization: inferenceKey };
+    } else if (userID && ulcaApiKey && pipelineId) {
+      const info = await post(
+        'https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline',
+        { userID, ulcaApiKey },
+        {
+          pipelineTasks: [{ taskType, config: { language } }],
+          pipelineRequestConfig: { pipelineId },
+        },
+      );
+      const endpoint = info.pipelineInferenceAPIEndPoint;
+      callbackUrl = endpoint.callbackUrl;
+      if (new URL(callbackUrl).origin !== 'https://dhruva-api.bhashini.gov.in')
+        throw Error();
+      const service = info.pipelineResponseConfig
+        .find((task: { taskType: string }) => task.taskType === taskType)
+        ?.config.find(
+          (item: {
+            language?: { sourceLanguage: string; targetLanguage?: string };
+          }) =>
+            item.language?.sourceLanguage === sourceLanguage &&
+            (taskType !== 'translation' ||
+              item.language.targetLanguage === 'en'),
+        );
+      if (!service) throw Error();
+      serviceId = service.serviceId;
+      gender = service.supportedVoices?.[0] ?? 'female';
+      authHeader = {
+        [endpoint.inferenceApiKey.name]: endpoint.inferenceApiKey.value,
+      };
+    } else {
       throw Error();
-    const service = info.pipelineResponseConfig[0].config[0];
+    }
     const config = {
-      serviceId: service.serviceId,
+      serviceId,
       language,
       ...(taskType === 'asr'
         ? { audioFormat: 'wav', samplingRate: 16000 }
         : taskType === 'tts'
-          ? { gender: service.supportedVoices?.[0] ?? 'female' }
+          ? { gender }
           : {}),
     };
     const inputData =
       taskType === 'asr'
         ? { audio: [{ audioContent: value }] }
         : { input: [{ source: value }] };
-    const data = await post(
-      callbackUrl,
-      { [inferenceApiKey.name]: inferenceApiKey.value },
-      { pipelineTasks: [{ taskType, config }], inputData },
-    );
+    const data = await post(callbackUrl, authHeader, {
+      pipelineTasks: [{ taskType, config }],
+      inputData,
+    });
     const r = data.pipelineResponse[0];
     return z
       .string()
