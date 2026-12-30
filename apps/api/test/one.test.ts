@@ -22,7 +22,7 @@ it('requires the correct card and year, warns about duplicates and purges abando
   const { body } = await post('card', { person, lang: 'ta' }).expect(200);
   await post('card', { person, lang: 'ta' }).expect(409);
   await post('card', {
-    person: { code: body.code, year: 2000 - 10 },
+    person: { code: body.code, year: person.year - 1 },
     lang: 'en',
   }).expect(404);
   const key = body.key;
@@ -60,7 +60,7 @@ it('publishes a real emergency token before submission, restricts chart access a
   const {
     body: { tokenNumber },
   } = await post('progress', input).expect(200);
-  const { token } = await db.kioskDraft.findUniqueOrThrow({
+  const { token, cardId } = await db.kioskDraft.findUniqueOrThrow({
     where: { session: qrHash(key) },
     include: { token: true },
   });
@@ -86,17 +86,44 @@ it('publishes a real emergency token before submission, restricts chart access a
         }),
       );
   }
-  expect(
-    await db.verifiedRecord.count({
-      where: {
-        cardId: (
-          await db.hospitalCard.findUniqueOrThrow({
-            where: {
-              lookup: makeCard({ ...person, mobile: '0000000012' }).lookup,
-            },
-          })
-        ).id,
-      },
-    }),
-  ).toBe(0);
+  expect(await db.verifiedRecord.count({ where: { cardId } })).toBe(0);
+});
+it('recognizes the seeded card but withholds identity and history after declining consent', async () => {
+  const lookup = makeCard({
+    ...person,
+    year: 1994,
+    mobile: '0000000098',
+  }).lookup;
+  const card = await db.hospitalCard.findUniqueOrThrow({ where: { lookup } });
+  const { body } = await post('card', {
+    person: { code: card.code, year: 1994 },
+    lang: 'ml',
+  }).expect(200);
+  expect(body.name).toBe('Demo Mira');
+  expect(body.last).toMatch(/^\d{4}-\d\d-\d\d$/);
+  await post('progress', {
+    key: body.key,
+    share: false,
+    submit: true,
+    answers: {},
+  }).expect(200);
+  const { token } = await db.kioskDraft.findUniqueOrThrow({
+    where: { session: qrHash(body.key) },
+    include: { token: true },
+  });
+  const actor = await db.user.findUniqueOrThrow({
+    where: { email: 'doctor.gm@demo.test' },
+  });
+  const cookie = `access=${(await auth.issue(actor.id)).access}`;
+  const result = await request(app)
+    .get('/api/one/doctor/queue/' + token!.departmentId)
+    .set('Cookie', cookie)
+    .expect(200);
+  expect(result.body).toContainEqual(
+    expect.objectContaining({ id: token!.id, chart: null }),
+  );
+  await request(app)
+    .get('/api/one/doctor/history/' + token!.id)
+    .set('Cookie', cookie)
+    .expect(404);
 });

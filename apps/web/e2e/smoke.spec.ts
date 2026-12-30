@@ -105,7 +105,25 @@ async function login(page: Page, alias: string, advanced = true) {
   }
   await page.getByLabel('Email or phone').fill(`${alias}@demo.test`);
   await page.getByLabel('Password', { exact: true }).fill('Demo@12345');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // Fast hosts can exhaust the shared localhost login allowance. Honour the
+  // API's reset time once, without disabling or relaxing the production limit.
+  const submit = async () => {
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/auth/login') && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    return response;
+  };
+  const response = await submit();
+  if (response.status() === 429) {
+    const seconds = Number(response.headers()['retry-after']);
+    expect(seconds).toBeGreaterThanOrEqual(0);
+    expect(seconds).toBeLessThanOrEqual(60);
+    await page.waitForTimeout((seconds + 1) * 1000);
+    await page.getByLabel('Password', { exact: true }).fill('Demo@12345');
+    expect((await submit()).ok()).toBe(true);
+  } else expect(response.ok()).toBe(true);
   await expect(page).toHaveURL(/\/desk$/);
 }
 test('patient to completed consultation to verified on-chain commitment', async ({

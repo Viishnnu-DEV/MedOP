@@ -7,6 +7,14 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#006b63" />
     <title>MediChain OP · DemoCare Hospital</title>
+    <script>
+      if (
+        location.pathname.startsWith('/tokens/') &&
+        !navigator.onLine &&
+        navigator.serviceWorker?.controller
+      )
+        location.replace('/offline.html');
+    </script>
   </head>
   <body>
     <div id="root"></div>

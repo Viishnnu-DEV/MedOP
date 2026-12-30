@@ -156,7 +156,7 @@ function Session({ reset }: { reset: () => void }) {
   const voice = useSpeech(
     lang,
     prompt,
-    !['id', 'ticket', 'review', 'code'].includes(step),
+    !['ticket', 'code'].includes(step),
     step === 'language',
   );
   const session = useRef<Card>(),
@@ -198,7 +198,7 @@ function Session({ reset }: { reset: () => void }) {
     fail('');
     const existing = a[next] ?? [];
     select(existing);
-    set(identity[next] ?? existing[0] ?? '');
+    set(step === 'card' ? '' : (identity[next] ?? existing[0] ?? ''));
     go(next);
     window.scrollTo(0, 0);
   }
@@ -324,13 +324,51 @@ function Session({ reset }: { reset: () => void }) {
     move(order[order.indexOf(step) - 1] ?? 'card');
   }
   function spoken() {
-    const text = voice.heard.trim().replace(/[.?!।]$/, '');
+    const raw = voice.heard.trim().replace(/[.?!।]$/, '');
+    const text = numeric
+      ? raw
+          .replace(/[\s-]/g, '')
+          .replace(/[०-९௦-௯൦-൯]/g, (d) => String((d.charCodeAt(0) % 16) - 6))
+      : raw;
+    if (['review', 'id'].includes(step)) {
+      if (
+        [t('confirm'), t('yes')].some(
+          (s) => s.toLowerCase() === text.toLowerCase(),
+        )
+      ) {
+        voice.accept();
+        if (step === 'id') move('consent');
+        else void task(() => progress(answers, true));
+        return;
+      }
+      return voice.retry();
+    }
+    if (step === 'language') {
+      const i = ['english', 'tamil', 'malayalam', 'hindi'].indexOf(
+        text.toLowerCase(),
+      );
+      if (i >= 0) return choose(languages[i]!);
+    }
+    if (
+      q?.type === 'many' &&
+      [t('next'), t('yes')].some(
+        (s) => s.toLowerCase() === text.toLowerCase(),
+      ) &&
+      picked.length
+    )
+      return answer(picked);
+    if (step === 'temp' && text.toLowerCase() === t('unknown').toLowerCase())
+      return choose('unknown');
     const option = choices.find((v) =>
       [display(v), label(v), v].some(
         (s) => s.toLowerCase() === text.toLowerCase(),
       ),
     );
-    if (option) return choose(option);
+    if (option) {
+      choose(option);
+      if (q?.type === 'many' && !q.urgent?.includes(option)) voice.repeat();
+      return;
+    }
     if (choices.length) return voice.retry();
     voice.accept();
     set(text);

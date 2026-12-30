@@ -10,10 +10,12 @@ async function open(p: Page, path = '/kiosk') {
   await p.goto(path);
 }
 async function snap(p: Page, name: string) {
+  await p.mouse.move(0, 0);
   await p.screenshot({
     path: `test-results/screens/one-${name}.png`,
     fullPage: true,
-    style: '.printable img,code {filter:blur(10px)}',
+    style:
+      '.printable img,code {filter:blur(10px)} footer {position:static} *{transition:none!important}',
   });
 }
 async function fever(p: Page, lang: Lang) {
@@ -65,6 +67,17 @@ test('One: touch fever, live assigned doctor, verification, correction, scanned 
   await snap(p, 'welcome');
   const card = await fever(p, 'en');
   const number = (await p.locator('.number').innerText()).trim();
+  await expect(p.getByRole('button', { name: 'Finish' })).toBeInViewport({
+    ratio: 1,
+  });
+  expect(
+    await p.evaluate(
+      () =>
+        document.querySelector('.printable + .actions')!.getBoundingClientRect()
+          .bottom <=
+        document.querySelector('footer')!.getBoundingClientRect().top,
+    ),
+  ).toBe(true);
   await snap(p, 'ticket');
   const button = d.locator('aside button').filter({ hasText: number });
   await button.click();
@@ -113,6 +126,7 @@ test('One: touch fever, live assigned doctor, verification, correction, scanned 
   });
   await expect(p.getByText(/Please tell hospital staff/)).toBeVisible();
   await click(d, 'Review');
+  await expect(d.locator('.history summary')).toContainText('(2)');
   await snap(d, 'alert');
   await click(d, 'Acknowledge');
   await click(d, 'Move first');
@@ -147,4 +161,54 @@ test('One: warning and automatic clear while entering a name', async ({
   await page.clock.fastForward(15000);
   await expect(page.getByText(/Tap to start/)).toBeVisible();
   await expect(page.locator('input')).toHaveCount(0);
+});
+test('One: browser fallback finishes playback before listening, confirms speech and stops after two failures', async ({
+  page,
+}) => {
+  await page.route('**/api/one/speech', (r) =>
+    r.fulfill({ json: { configured: false } }),
+  );
+  await page.addInitScript(() => {
+    let playing = false,
+      calls = 0;
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        speak(u: SpeechSynthesisUtterance) {
+          playing = true;
+          setTimeout(() => {
+            playing = false;
+            u.onend?.(new Event('end') as SpeechSynthesisEvent);
+          }, 25);
+        },
+        cancel() {
+          playing = false;
+        },
+      },
+    });
+    Object.defineProperty(window, 'SpeechRecognition', {
+      value: class {
+        onresult?: (e: unknown) => void;
+        onerror?: () => void;
+        onend?: () => void;
+        abort() {}
+        start() {
+          if (playing) throw Error('overlap');
+          document.body.dataset.calls = String(++calls);
+          if (calls === 1)
+            this.onresult?.({ results: [[{ transcript: 'English' }]] });
+          else this.onerror?.();
+          this.onend?.();
+        }
+      },
+    });
+  });
+  await open(page);
+  await click(page, /Tap to start/);
+  await expect(page.locator('.heard')).toContainText('You said: English');
+  await click(page, 'Yes');
+  await expect(page.locator('h1')).toHaveText(words.card[0]!);
+  await expect(page.locator('body')).toHaveAttribute('data-calls', '3');
+  await expect(page.locator('.assist')).toHaveText('Touch only');
+  await click(page, 'No');
+  await expect(page.locator('h1')).toHaveText(words.name[0]!);
 });

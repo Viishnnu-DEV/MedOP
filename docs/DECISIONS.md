@@ -1,5 +1,15 @@
 # Decisions
 
+## MediChain One (current)
+
+- Only `/kiosk` and `/doctor` are active. Earlier routes remain in source for regression testing. The single demo kiosk serves DemoCare General Medicine. No automated urgency ordering or diagnosis.
+- Use a random 96-bit opaque card code and a separate year check. Keep registration encrypted separately from medical information. Detect duplicate mobile/year pairs with a hospital-scoped keyed digest. The year check is for synthetic demonstration, not strong identity verification.
+- Consent starts an encrypted, revision-checked draft. Issue and publish on the first explicit rule match or final confirmation, whichever happens first. Declining creates only a queue ticket for the desk. In-memory session access ends on reset; encrypted drafts expire 24 hours after identification, with startup and minute cleanup. An alert remains until acknowledged even if the kiosk clears or the patient corrects an answer.
+- Use structured choices and exact confirmed voice matches for fixed rules. Reuse one duration answer across selected problems. Translation never decides alerts. Browser speech may use a remote service. Only use fictional data. No patient audio is saved by MediChain.
+- Assigned doctors can see earlier verified versions for their assigned departments only. Lock the token, require acknowledgement of all flags and compare the displayed revision before saving. Bind a random encrypted salt and authenticated record ciphertext to the existing private commitment pipeline. Display seal status from confirmed batches; Check record reads the chain. A development-only test changes an in-memory copy. Chain failure does not block visits.
+
+## Historical decisions
+
 - Simple Mode is the default; Advanced is tab-scoped. Issue the OP ticket at the consent choice, before screening, so even the first saved Yes has a stable ticket. Reveal the number early for a warning. The five fixed rules remain the only automatic alert triggers.
 - Reuse encrypted intake, visit entries and private Merkle proofs. The form commitment binds the encrypted profile and original answers, excluding later staff actions. One doctor-facing verdict replaces proof internals on the simple screen.
 - Keep kiosk access separate from registered sessions. Clearing a kiosk must not cancel a ticket, erase an existing alert or depend on a successful network request. Use a dedicated kiosk route with a shorter inactivity period on the final screen.

@@ -1,5 +1,9 @@
 # MediChain OP — project status and handover
 
+## 30 December 2026 · MediChain One supersedes Simple Mode
+
+[Two-user walkthrough](docs/ONE.md) · [Screenshots](docs/screens/README.md). `npm run ci` passed: lint, strict typing, 47 API, 13 browser, six contract and three shared tests. Web build and local dev startup passed; PostgreSQL and Hardhat responded. The browser tests exercised four-language touch intake, QR image decoding, unfinished chest-pain alert, acknowledgement, movement, two doctor versions, a real local seal and altered-copy mismatch. Browser speech sequencing and two-failure fallback used simulated browser speech. Bhashini was not configured. Physical camera, printer, microphone and audible playback were not tested.
+
 ## 30 December 2026 · Simple Mode
 
 [Walkthrough](docs/DEMO.md#simple-mode) · [Screenshots](docs/screens/README.md#simple-mode). Guest check-in is the default. Shared devices use `/kiosk`. Sign in at `/login` for assigned doctor and nurse screens. Enable Advanced for the previous workflows.

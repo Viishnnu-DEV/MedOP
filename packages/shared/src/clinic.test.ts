@@ -12,6 +12,11 @@ it('keeps danger choices stable and omits repeated questions', () => {
       expect(labels[key]).toHaveLength(4);
 });
 it('matches only explicit fixed answers', () => {
+  expect(
+    plan({ problem: ['fever'], danger: ['none'] }).find(
+      (q) => q.id === 'feverSigns',
+    )?.options,
+  ).toContain('none');
   for (const q of questions)
     for (const option of q.urgent ?? []) {
       const a = { problem: [q.for?.[0] ?? 'other'], [q.id]: [option] };

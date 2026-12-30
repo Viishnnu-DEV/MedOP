@@ -1,0 +1,13 @@
+# MediChain One · synthetic walkthrough
+
+1. Start Docker Desktop, then `npm ci` and `npm run dev` at the repository root. Local setup generates environment secrets if needed. Never reset a populated database for a demo. Use two tabs: `/doctor` and `/kiosk`. Allow doctor sound on sign-in or enable it on the desk.
+2. Sign in as `doctor.gm@demo.test` / `Demo@12345`. At the kiosk, tap Start, choose a language, select **No** for a new ID. Provide invented details, print or photograph the card, then explicitly consent. Select Fever → None in the danger check → 3 days → Not sure → Chills. Complete the basics, review, change anything needed and confirm.
+3. Call next in order, start the consultation, review or edit answers, add notes and **Verify and save**. Wait for **Sealed**, then **Check record**. The **Test altered copy** action in local dev shows a mismatch without modifying the actual record. Edit notes and save again to see earlier versions. Complete the consultation.
+4. Return using the same card, or use `demo-card.html` and birth year **1994**. Scan with a camera, select a QR image or enter the ID manually. Confirm the identity and consent. Tap Chest pain and leave the questionnaire unfinished. Look for the doctor alert immediately, review prior visits, acknowledge and optionally move first with a reason. Only the doctor changes queue order. **Demo rules, not clinically approved.**
+5. Decline sharing in a separate visit to get a ticket without clinical questions. Finish clears the kiosk; inactivity warns at 75 seconds and resets at 90 (30/45 seconds on the ticket).
+
+## Speech and records
+
+The four-language [fixed rules](../packages/shared/src/questions.json) drive both the browser and API. For optional Bhashini ULCA access set `BHASHINI_USER_ID`, `BHASHINI_API_KEY`, and `BHASHINI_PIPELINE_ID` only in backend `.env`. The server uses [pipeline configuration](https://bhashini.gitbook.io/bhashini-apis/pipeline-config-call) and the returned [inference service](https://bhashini.gitbook.io/bhashini-apis/pipeline-compute-call). The kiosk reports Bhashini, browser voice or touch. Tap Touch only to silence speech. Browser voice depends on installed voices, microphone permissions and browser services. Structured selections use the fixed English labels. If free-text translation fails, doctors see the original marked unavailable.
+
+Patient audio is transient. Browser speech and configured speech providers may process data outside the device. This is a synthetic proof of concept, not a clinical system. The local Hardhat chain is temporary: restarting it may invalidate earlier proof checks. Use a fresh verified visit to demonstrate a seal. A mismatch requires investigation; it does not establish fraud.

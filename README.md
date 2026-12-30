@@ -1,5 +1,15 @@
 # MediChain OP
 
+## MediChain One · current demo
+
+Use synthetic data only. With Node 20+, Docker Desktop and the repository dependencies (`npm ci`), run `npm run dev`. Open [the kiosk](http://localhost:5173/kiosk) and [the doctor desk](http://localhost:5173/doctor). Sign in as `doctor.gm@demo.test` / `Demo@12345`. The kiosk needs no login.
+
+For a returning patient, print the generated `demo-card.html` at the repository root. Scan it or enter its ID, then enter **1994**. The seed includes a verified synthetic earlier visit. For a new patient, use a fictional ten-digit number and consistent age/year. The card QR and OP ticket QR are separate.
+
+See [the current walkthrough](docs/ONE.md). The older workflows below remain in source but are hidden from the current app.
+
+## Historical project guide
+
 **A Privacy-Conscious, Blockchain-Verified Outpatient Token and Queue Management System.**
 
 **[Read the complete project guide](PROJECT_GUIDE.md)** — setup, role walkthroughs, screens, architecture, database, API, audit verification, tests and troubleshooting.

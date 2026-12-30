@@ -48,7 +48,17 @@ it('hashes only the versioned public fields and puts only an opaque reference in
   );
 });
 it('issues fifty sequential tokens through concurrent HTTP requests and enforces ownership and QR validity', async () => {
-  const d = await db.department.findFirstOrThrow({ where: { code: 'GM' } });
+  // Other suites legitimately issue GM tickets. Give this concurrency test
+  // its own counter with the same initial value as the demo department.
+  const { hospitalId } = await db.department.findFirstOrThrow({
+    where: { code: 'GM' },
+  });
+  const d = await db.department.create({
+    data: { hospitalId, code: 'LOAD', name: 'Concurrency fixture' },
+  });
+  await db.departmentCounter.create({
+    data: { departmentId: d.id, serviceDate: new Date(), lastNumber: 13 },
+  });
   const users = await db.user.createManyAndReturn({
     data: Array.from({ length: 50 }, (_, i) => ({
       displayName: 'Fixture',

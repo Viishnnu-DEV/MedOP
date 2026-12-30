@@ -26,7 +26,7 @@ export function plan(a: Answers) {
     )
       continue;
     if (q.unless && result.some((v) => v.id === q.unless)) continue;
-    const known = [...picked, ...(a.danger ?? [])];
+    const known = [...picked, ...(a.danger ?? [])].filter((v) => v !== 'none');
     const options = q.options?.filter(
       (v) =>
         q.id === 'problem' ||
