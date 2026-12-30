@@ -1,5 +1,9 @@
 # Decisions
 
+- Simple Mode is the default; Advanced is tab-scoped. Issue the OP ticket at the consent choice, before screening, so even the first saved Yes has a stable ticket. Reveal the number early for a warning. The five fixed rules remain the only automatic alert triggers.
+- Reuse encrypted intake, visit entries and private Merkle proofs. The form commitment binds the encrypted profile and original answers, excluding later staff actions. One doctor-facing verdict replaces proof internals on the simple screen.
+- Keep kiosk access separate from registered sessions. Clearing a kiosk must not cancel a ticket, erase an existing alert or depend on a successful network request. Use a dedicated kiosk route with a shorter inactivity period on the final screen.
+
 - Phase 6: reuse encrypted visit entries for optional AYUSH intake and per-visit ABHA simulation. A `DEMO-` pseudonym is derived with a separate HMAC context per hospital and profile; rotating the application secret changes it. Do not accept real national identifiers. The patient can review and export completed visits under current questionnaire consent; no staff access after completion.
 - Produce a fresh R4 collection on demand, not a persistent export. Preserve original questionnaire answers alongside doctor-reviewed observations. Do not convert reported medicines, allergies or symptoms into inferred diagnoses, prescriptions or a signed clinical document.
 - Keep deterministic sample OCR for reproducible demos and use local English OCR on newly supplied synthetic scans. Do not make clinical decisions from text or scores. Administrator proof counts convey anchor state without access to private record content.

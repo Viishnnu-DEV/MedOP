@@ -1,4 +1,5 @@
 import { Toast, EmptyState } from '../../components/ui';
+import { advanced } from '../simple/mode';
 import { useEffect, useRef, useState } from 'react';
 import { comments } from '@medichain/shared';
 import { Link } from 'react-router-dom';
@@ -146,7 +147,9 @@ export function Aftercare({ t }: { t: Token }) {
         )}
       {t.receipt && (
         <>
-          <Link to={`/receipt/${t.receipt}`}>{tr('Visit receipt')}</Link>
+          {advanced && (
+            <Link to={`/receipt/${t.receipt}`}>{tr('Visit receipt')}</Link>
+          )}
           {t.rated ? (
             <Toast>
               <EmptyState kind="success">Feedback received.</EmptyState>

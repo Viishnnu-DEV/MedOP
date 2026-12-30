@@ -6,6 +6,7 @@ import {
 } from '../../components/ui';
 import { useEffect, useLayoutEffect } from 'react';
 import { Profiles, Aftercare } from './Extras';
+import { advanced } from '../simple/mode';
 import { tr } from '../../i18n';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -36,7 +37,9 @@ export function Patient({ account }: { account: string }) {
   });
   const [hospital, setHospital] = useState<string>(check?.hospitalId ?? ''),
     [dept, setDept] = useState<string>(check?.id ?? ''),
-    [dependentId, select] = useState<string>(check?.dependentId ?? '');
+    [dependentId, select] = useState<string>(
+      advanced ? (check?.dependentId ?? '') : '',
+    );
   useEffect(() => {
     sessionStorage.removeItem('checkIn');
   }, []);
@@ -125,7 +128,7 @@ export function Patient({ account }: { account: string }) {
               aria-label={tr('Plan a visit')}
             />
           </div>
-          <Profiles select={select} id={dependentId} />
+          {advanced && <Profiles select={select} id={dependentId} />}
           <label>
             {tr('Hospital')}
 
@@ -293,19 +296,21 @@ export function Card() {
               {tr('Visit questionnaire')} →
             </Link>
           )}
-          {t?.status === 'IN_CONSULTATION' && (
+          {advanced && t?.status === 'IN_CONSULTATION' && (
             <Link className="permission-entry" to={`/verify-visit/${t.id}`}>
               Verify visit →
             </Link>
           )}
-          {t && activeStatus(t.status) && (
+          {advanced && t && activeStatus(t.status) && (
             <Link className="permission-entry" to={`/documents/${t.id}`}>
               {tr('Private scans')} →
             </Link>
           )}
-          <Link className="permission-entry" to={`/exchange/${t.id}`}>
-            AYUSH &amp; FHIR export →
-          </Link>
+          {advanced && (
+            <Link className="permission-entry" to={`/exchange/${t.id}`}>
+              AYUSH &amp; FHIR export →
+            </Link>
+          )}
         </nav>
       )}
       {t && (

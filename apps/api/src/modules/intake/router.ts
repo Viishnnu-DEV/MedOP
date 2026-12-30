@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import type { StaffAlert } from '@medichain/shared';
 import { db } from '../../db';
+import { refreshCare } from '../../realtime/events';
 import { authenticated, roles } from '../../middleware/auth';
 import { HttpError, validate } from '../../middleware/http';
 import { requireConsent } from '../consent/service';
@@ -28,7 +29,7 @@ async function progress(
   await requireConsent(tx, actor, tokenId, 'INTAKE', true);
   const token = await tx.opToken.findUniqueOrThrow({
     where: { id: tokenId },
-    select: { tokenNumber: true, intake: true },
+    select: { tokenNumber: true, intake: true, departmentId: true },
   });
   let step = token.intake.length;
   let warning = token.intake.some((row) => readAnswer(row).rule !== null);
@@ -47,7 +48,10 @@ async function progress(
     step++;
     warning ||= !!payload.rule;
   }
-  return { tokenNumber: token.tokenNumber, step, warning };
+  return {
+    departmentId: token.departmentId,
+    progress: { tokenNumber: token.tokenNumber, step, warning },
+  };
 }
 intakeRouter.get(
   '/visits/:id',
@@ -55,9 +59,11 @@ intakeRouter.get(
   validate(undefined, params),
   async (_req, res) => {
     res.json(
-      await db.$transaction((tx) =>
-        progress(tx, res.locals.user, res.locals.input.params.id),
-      ),
+      (
+        await db.$transaction((tx) =>
+          progress(tx, res.locals.user, res.locals.input.params.id),
+        )
+      ).progress,
     );
   },
 );
@@ -67,18 +73,16 @@ intakeRouter.post(
   limit(100),
   validate(input, params),
   async (_req, res) => {
-    res
-      .status(201)
-      .json(
-        await db.$transaction((tx) =>
-          progress(
-            tx,
-            res.locals.user,
-            res.locals.input.params.id,
-            res.locals.input.body,
-          ),
-        ),
-      );
+    const saved = await db.$transaction((tx) =>
+      progress(
+        tx,
+        res.locals.user,
+        res.locals.input.params.id,
+        res.locals.input.body,
+      ),
+    );
+    refreshCare({ departmentId: saved.departmentId, serviceDate: today() });
+    res.status(201).json(saved.progress);
   },
 );
 intakeRouter.get('/alerts', staff, validate(), async (_req, res) => {
@@ -98,6 +102,7 @@ intakeRouter.get('/alerts', staff, validate(), async (_req, res) => {
     select: {
       id: true,
       tokenNumber: true,
+      departmentId: true,
       department: { select: { name: true } },
     },
   });
@@ -125,6 +130,7 @@ intakeRouter.get('/alerts', staff, validate(), async (_req, res) => {
         id: row.id,
         tokenNumber: token.tokenNumber,
         department: token.department.name,
+        departmentId: token.departmentId,
         question,
         version,
         raisedAt: row.createdAt.toISOString(),
@@ -148,7 +154,7 @@ intakeRouter.post(
   validate(undefined, params),
   async (_req, res) => {
     const actor: Actor = res.locals.user;
-    await db.$transaction(async (tx) => {
+    const departmentId = await db.$transaction(async (tx) => {
       const answerId = res.locals.input.params.id;
       const row = await tx.intakeAnswer.findUnique({ where: { id: answerId } });
       if (!row) throw missing();
@@ -162,7 +168,14 @@ intakeRouter.post(
       await tx.intakeAcknowledgement.create({
         data: { answerId, createdAt, envelope },
       });
+      return (
+        await tx.opToken.findUniqueOrThrow({
+          where: { id: row.tokenId },
+          select: { departmentId: true },
+        })
+      ).departmentId;
     });
+    refreshCare({ departmentId, serviceDate: today() });
     res.sendStatus(204);
   },
 );

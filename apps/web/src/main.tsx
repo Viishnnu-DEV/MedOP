@@ -14,7 +14,6 @@ import {
   NavLink,
   Route,
   Routes,
-  useNavigate,
   useLocation,
   useParams,
 } from 'react-router-dom';
@@ -49,6 +48,14 @@ import './components/ui/tokens.css';
 import './pages/public/landing.css';
 import './permissions.css';
 import './intake.css';
+import { advanced, toggleMode } from './pages/simple/mode';
+import './pages/simple/simple.css';
+const Checkin = lazy(async () => ({
+  default: (await import('./pages/simple/Checkin.js')).Checkin,
+}));
+const Care = lazy(async () => ({
+  default: (await import('./pages/simple/Care.js')).Care,
+}));
 const Intake = lazy(async () => ({
   default: (await import('./pages/patient/Intake.js')).Intake,
 }));
@@ -76,7 +83,6 @@ function ScanLink() {
 function Site() {
   const me = useRead<{ user: User }>('/auth/me'),
     u = me.data?.user,
-    go = useNavigate(),
     qc = useQueryClient();
   const { hash, pathname } = useLocation();
   useEffect(() => {
@@ -117,7 +123,7 @@ function Site() {
                 },
               ]
             : []),
-          ...(['ADMIN', 'AUDITOR'].includes(u?.role ?? '')
+          ...(advanced && ['ADMIN', 'AUDITOR'].includes(u?.role ?? '')
             ? [
                 { id: 'audit', label: 'Audit events', icon: 'shield' as const },
                 {
@@ -141,14 +147,18 @@ function Site() {
           <DeskTitle
             label="Audit workspace"
             title="Auditor desk"
-            detail="Trace each queue event from its recorded transition to its on-chain commitment."
+            detail={
+              advanced
+                ? 'Trace each queue event from its recorded transition to its on-chain commitment.'
+                : 'Choose Advanced to inspect queue events and verification reports.'
+            }
             icon="shield"
           />
         ) : (
           <QueueDesk user={u} />
         )}{' '}
         {['ADMIN', 'QUEUE_MANAGER'].includes(u.role) && <Management user={u} />}{' '}
-        {['ADMIN', 'AUDITOR'].includes(u.role) && (
+        {advanced && ['ADMIN', 'AUDITOR'].includes(u.role) && (
           <Audit admin={u.role === 'ADMIN'} />
         )}
       </div>
@@ -162,6 +172,27 @@ function Site() {
         <Info pending />
       </main>
     );
+  if (
+    !advanced &&
+    u &&
+    ['DOCTOR', 'NURSE'].includes(u.role) &&
+    pathname === '/desk'
+  )
+    return (
+      <Suspense fallback={<Info pending />}>
+        <Care nurse={u.role === 'NURSE'} />
+      </Suspense>
+    );
+  if (!advanced && pathname === '/' && !u)
+    return (
+      <Suspense fallback={<Info pending />}>
+        <Checkin />
+      </Suspense>
+    );
+  if (!advanced && pathname === '/' && u)
+    return <Navigate to="/desk" replace />;
+  if (!advanced && /^\/(documents|exchange|verify-visit)\//.test(pathname))
+    return <Navigate to="/desk" replace />;
   return (
     <>
       <a className="skip" href="#content">
@@ -197,7 +228,10 @@ function Site() {
         )}
         <nav aria-label="Account">
           <Language />
-          <Theme />
+          {advanced && <Theme />}
+          <button onClick={toggleMode}>
+            {advanced ? 'Simple mode' : 'Advanced'}
+          </button>
           {u ? (
             <>
               <NavLink to="/desk">
@@ -211,11 +245,12 @@ function Site() {
               <button
                 onClick={async () => {
                   await api('/auth/logout', 'POST');
+                  sessionStorage.removeItem('advanced');
                   qc.clear();
                   sessionStorage.removeItem('pass');
                   sessionStorage.removeItem('visitDraft');
                   localStorage.removeItem('browserAlerts');
-                  go('/');
+                  location.replace('/');
                 }}
               >
                 {tr('Sign out')}
@@ -339,9 +374,10 @@ function Site() {
                         </Link>
                       )}
                     </section>
-                    {(u.role === 'DOCTOR' || u.role === 'PATIENT') && (
-                      <WalletSettings doctor={u.role === 'DOCTOR'} />
-                    )}
+                    {advanced &&
+                      (u.role === 'DOCTOR' || u.role === 'PATIENT') && (
+                        <WalletSettings doctor={u.role === 'DOCTOR'} />
+                      )}
                     {['ADMIN', 'AUDITOR'].includes(u.role) && (
                       <Factor active={u.totpActive} />
                     )}
@@ -391,6 +427,32 @@ createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={new QueryClient()}>
     <BrowserRouter>
       <Routes>
+        <Route
+          path="/kiosk"
+          element={
+            <Suspense fallback={<Info pending />}>
+              <Checkin kiosk />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/kiosk/:id"
+          element={
+            <Suspense fallback={<Info pending />}>
+              <Checkin kiosk />
+            </Suspense>
+          }
+        />
+        {!advanced && (
+          <Route
+            path="/check-in/:id"
+            element={
+              <Suspense fallback={<Info pending />}>
+                <Checkin />
+              </Suspense>
+            }
+          />
+        )}
         <Route path="/display/:id" element={<Display />} />
         <Route path="*" element={<Site />} />
       </Routes>

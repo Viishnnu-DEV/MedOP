@@ -20,6 +20,7 @@ import { intakeRouter } from './modules/intake/router';
 import { visitRouter } from './modules/visits/router';
 import { exchangeRouter } from './modules/visits/exchange';
 import { documentRouter } from './modules/documents/router';
+import { simpleRouter } from './modules/intake/simple';
 export const app = express();
 app.disable('x-powered-by');
 app.use(
@@ -41,6 +42,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/wallet', wallet);
 app.use('/api/consents', consentRouter);
 app.use('/api/intake', intakeRouter);
+app.use('/api/simple', simpleRouter);
 app.use('/api/visits', visitRouter);
 app.use('/api/exchange', exchangeRouter);
 app.use('/api/documents', documentRouter);

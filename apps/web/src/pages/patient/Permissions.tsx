@@ -13,6 +13,7 @@ import { Icon, type IconName } from '../../components/Visual';
 import { Button, Card, EmptyState } from '../../components/ui';
 import { tr } from '../../i18n';
 import { useOnline } from '../../components/useOnline';
+import { advanced } from '../simple/mode';
 
 const choices: Record<ConsentPurpose, [IconName, string, string]> = {
   INTAKE: [
@@ -113,9 +114,14 @@ function DecisionProof({
 export function Permissions() {
   const initial = useLocation().state;
   const [hospital, selectHospital] = useState<string>(initial?.hospital ?? '');
-  const [profile, selectProfile] = useState<string>(initial?.dependentId ?? '');
+  const [profile, selectProfile] = useState<string>(
+    advanced ? (initial?.dependentId ?? '') : '',
+  );
   const choicesQuery = useRead<HospitalChoices[]>('/consents', true, true);
-  const profiles = useRead<{ id: string; alias: string }[]>('/me/dependents');
+  const profiles = useRead<{ id: string; alias: string }[]>(
+    '/me/dependents',
+    advanced,
+  );
   const selected =
     choicesQuery.data?.find((h) => h.id === hospital) ?? choicesQuery.data?.[0];
   const history =
@@ -147,7 +153,8 @@ export function Permissions() {
     const latest = history.find((d) => d.purpose === purpose);
     return latest?.policy === consentPolicy && latest.granted;
   };
-  const count = consentPurposes.filter(enabled).length;
+  const purposes = advanced ? consentPurposes : consentPurposes.slice(0, 2);
+  const count = purposes.filter(enabled).length;
   return (
     <div className="consent-page">
       <Link className="back-link" to="/desk">
@@ -176,7 +183,7 @@ export function Permissions() {
             Retry
           </Button>
         </>
-      ) : choicesQuery.isPending || profiles.isPending ? (
+      ) : choicesQuery.isPending || (advanced && profiles.isPending) ? (
         <Info pending />
       ) : !selected ? (
         <EmptyState kind="queue">No hospitals available.</EmptyState>
@@ -201,42 +208,42 @@ export function Permissions() {
                 ))}
               </select>
             </label>
-            <label>
-              {tr('Visit for')}
-              <select
-                value={profile}
-                disabled={write.isPending}
-                onChange={(e) => {
-                  write.reset();
-                  selectProfile(e.target.value);
-                }}
-              >
-                <option value="">{tr('Myself')}</option>
-                {profiles.data?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.alias}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {advanced && (
+              <label>
+                {tr('Visit for')}
+                <select
+                  value={profile}
+                  disabled={write.isPending}
+                  onChange={(e) => {
+                    write.reset();
+                    selectProfile(e.target.value);
+                  }}
+                >
+                  <option value="">{tr('Myself')}</option>
+                  {profiles.data?.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.alias}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <div className="permission-layout">
             <Card className="choices">
               <div className="permission-title">
                 <h2>{tr('Optional uses')}</h2>
                 <span>
-                  {count} / {consentPurposes.length} {tr('allowed')}
+                  {count} / {purposes.length} {tr('allowed')}
                 </span>
               </div>
               <p>
-                {tr(
-                  'Demo only. This saves your choices. Intake and document tools are not enabled.',
-                )}
+                Synthetic data only. You can withdraw permission at any time.
               </p>
               {!selected.isActive && (
                 <p>Inactive hospital. You can still withdraw permission.</p>
               )}
-              {consentPurposes.map((purpose) => {
+              {purposes.map((purpose) => {
                 const [icon, title, copy] = choices[purpose];
                 const active = enabled(purpose);
                 const action = tr(active ? 'Withdraw' : 'Allow');
@@ -293,10 +300,12 @@ export function Permissions() {
                   <p>{tr('No decisions yet.')}</p>
                 ) : (
                   <>
-                    <p>
-                      Verification checks that the record is unchanged. It
-                      cannot confirm that it was correct.
-                    </p>
+                    {advanced && (
+                      <p>
+                        Verification checks that the record is unchanged. It
+                        cannot confirm that it was correct.
+                      </p>
+                    )}
                     <ol>
                       {history.map((item) => (
                         <li
@@ -310,11 +319,13 @@ export function Permissions() {
                           <time dateTime={item.recordedAt}>
                             {new Date(item.recordedAt).toLocaleString()}
                           </time>
-                          <DecisionProof
-                            hospitalId={selected.id}
-                            dependentId={item.dependentId}
-                            revision={item.revision}
-                          />
+                          {advanced && (
+                            <DecisionProof
+                              hospitalId={selected.id}
+                              dependentId={item.dependentId}
+                              revision={item.revision}
+                            />
+                          )}
                         </li>
                       ))}
                     </ol>

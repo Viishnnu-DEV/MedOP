@@ -506,3 +506,11 @@ Extend the working MVP, do not rebuild it. This section authorizes the following
 - Build and use `apps/web/src/components/ui` tokens, Button, Card, Badge, Input, Modal, Toast, Tabs, Table, Skeleton, EmptyState, Stepper and StatusPill. Show all in a development-only `/design` gallery.
 - WCAG 2.1 AA basics: 4.5:1 contrast, visible focus, keyboard access, live updates, accessible labels, landmarks and status text. Test 320/390/768/1280/1440px without overflow. Lazy-load 3D and charts; optimize fonts and images. Aim for Lighthouse performance ≥90 and accessibility ≥95 on landing and token pages. Run Playwright screenshot and axe checks in both themes.
 - Run the app, exercise features, capture light/dark screenshots, and report actual checks, counts, scores, deviations and remaining privacy/legal, security, contract audit, persistent-chain, signer custody and provider risks. No unverified claims.
+
+## 24. Simple Mode
+
+Simple Mode takes priority over older conflicting product and delivery instructions.
+Extend the existing app with default mobile/kiosk guest check-in, combined consent,
+immediate fixed-rule alerts, live doctor and nurse desks and salted form proofs
+through existing Merkle batches. Keep advanced features available but off by
+default. Preserve all safety, privacy, access, encryption and synthetic-only rules.

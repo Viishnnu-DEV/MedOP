@@ -116,7 +116,7 @@ function Review({
     </form>
   );
 }
-function Vitals({ save }: { save: Save }) {
+export function Vitals({ save }: { save: Save }) {
   const [error, set] = useState('');
   return (
     <form

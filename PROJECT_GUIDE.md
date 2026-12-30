@@ -6,6 +6,8 @@ MediChain OP gives patients a digital place in a hospital outpatient queue. Rece
 
 This is a **synthetic-data proof of concept**. Use invented details only. Optional encrypted intake stores synthetic medical records. Five demo screening questions can alert assigned staff. Bundled synthetic documents use deterministic mock results. Other scans use local English OCR; extracted values stay unverified until a doctor confirms them. The rules are not clinically approved and do not determine queue order, diagnoses or treatment. Patients do not need a wallet.
 
+**Simple Mode is the default.** Start at `/` or a department poster for guest access, `/kiosk` for a shared device or `/login` for staff. See [Simple Mode from check-in to verification](docs/DEMO.md#simple-mode). The account-based workspaces, optional tools and historical screenshots described below are available through **Advanced**.
+
 ## Contents
 
 **Queue and consent release:** [Updated walkthrough](docs/DEMO.md) · [Original permission model](docs/PHASE1.md). Synthetic only. Existing token numbering, FIFO, public receipts and v1 verification continue independently of optional permissions.

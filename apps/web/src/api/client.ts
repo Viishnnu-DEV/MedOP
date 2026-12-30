@@ -119,7 +119,12 @@ export function useLive(tokenId?: string, departmentId?: string) {
     void import('socket.io-client')
       .then(({ io }) => {
         if (disposed) return;
-        const s = (socket = io({ withCredentials: true }));
+        // A same-origin polling GET can omit Origin, which the socket guard
+        // requires. Start with the WebSocket handshake; REST polling backs it up.
+        const s = (socket = io({
+          withCredentials: true,
+          transports: ['websocket'],
+        }));
         s.on('connect', () =>
           s.emit(
             'join',

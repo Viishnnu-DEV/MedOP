@@ -1,5 +1,13 @@
 # Data boundaries and retention
 
+## Simple Mode
+
+Use synthetic names, ages and answers only. Guest check-in uses an opaque internal account with an inaccessible random password and a generated `.invalid` address. It creates no reusable hospital identity. Declining sharing creates a queue ticket without persisting the entered name or age. If granted, the encrypted profile and intake are available only through permitted visit operations. The nurse alert identifies the ticket and the positive answer, not the guest's name.
+
+The server requires an HttpOnly cookie scoped to `/api/simple` plus a random tab key. The guest session expires after eight hours and access is bounded by the UTC service date. Mobile tab storage can hold the key, QR, screen index and warning flag to resume; do not use personal mode on shared devices. Kiosk mode holds the key and ticket only in memory. Use a dedicated kiosk browser profile, without other logged-in accounts. Clearing the kiosk removes local access independently of connectivity and attempts server revocation. It does not erase records staff may already be responding to.
+
+The form salt, ciphertext, patient identifiers and clinical fields stay off-chain. A positive integrity check applies only to the submitted snapshot, not the truth of the answers. Dictation is optional and browser-dependent; browser vendors may process audio remotely. No voice or free-text input drives alert decisions.
+
 ## Phase 6 · Patient export and sandbox
 
 AYUSH answers and per-visit sandbox link decisions use authenticated, encrypted visit entries. The optional `DEMO-` identifier is a keyed pseudonym scoped to hospital, account and dependent, never a real ABHA number. No government lookup, OTP, identity matching or cross-hospital linkage occurs. Unlinking excludes the identifier from future exports. The patient can export a completed visit only with current questionnaire consent. Care-team withdrawal blocks staff and new AYUSH submissions; the owner can still read their own saved record while questionnaire permission remains active.

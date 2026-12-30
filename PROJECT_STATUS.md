@@ -1,5 +1,11 @@
 # MediChain OP — project status and handover
 
+## 30 December 2026 · Simple Mode
+
+[Walkthrough](docs/DEMO.md#simple-mode) · [Screenshots](docs/screens/README.md#simple-mode). Guest check-in is the default. Shared devices use `/kiosk`. Sign in at `/login` for assigned doctor and nurse screens. Enable Advanced for the previous workflows.
+
+`npm run ci` passed lint, strict typing and 58 tests (44 API, seven Playwright, six contract, one shared). The browser flow checked a WebSocket refresh following a positive chest-pain answer, interrupted mobile intake, nurse acknowledgement and vitals, doctor review, actual local anchoring and verification, completion and automatic kiosk clearing. Patient ticket and staff screens passed horizontal overflow checks at 320, 390, 768, 1280 and 1440 px. After adjusting the short-wait label and ticket refresh, all seven browser workflows, lint, type checking and build passed again. The large Three.js chunk warning remains. Human completion time, microphone, audible playback and a physical QR scan were not measured.
+
 ## 29 December 2026 · MEDRECALL Phase 6 complete
 
 [Full demo](docs/DEMO.md#full-demo--from-input-to-export) · [Screens](docs/screens/README.md). All six planned phases are implemented for synthetic demonstrations. Phase 6 adds encrypted AYUSH intake, review with preserved originals, a local mock ABHA identifier, completed-visit summaries, FHIR R4 JSON downloads and admin proof counts. New scans use local English OCR; three built-in samples use fixed results.

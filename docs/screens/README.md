@@ -1,5 +1,15 @@
 # Ticket × Ledger captures
 
+## Simple Mode
+
+Captured from the synthetic end-to-end visit. The real QR is blurred in the saved ticket image.
+
+| Patient | Nurse | Doctor |
+|---|---|---|
+| [Screening](simple-screening.png) · [Warning](simple-warning.png) · [Main problem](simple-problem.png) · [Ticket](simple-patient.png) | [Live chest-pain alert](simple-nurse.png) | [Summary, vitals and verified form](simple-doctor.png) |
+
+## Advanced
+
 Synthetic Playwright fixtures, 1440px wide. The QR is blurred. Analytics and verification are section captures. Run the web tests with `OP_CAPTURE=1` to refresh these; normal runs use ignored test results.
 
 | Screen | Dark | Light |

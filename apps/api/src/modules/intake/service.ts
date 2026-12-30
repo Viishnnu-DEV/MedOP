@@ -78,6 +78,7 @@ function aad(row: Context, kind: string) {
   );
 }
 type EnvelopeKind =
+  | 'form-salt'
   | 'signature'
   | 'answer'
   | 'ack'

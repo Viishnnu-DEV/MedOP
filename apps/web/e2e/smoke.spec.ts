@@ -8,6 +8,8 @@ test('public introduction, gallery and remembered preferences', async ({
   page,
 }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Simple mode' })).toBeVisible();
   await expect(page.locator('#content')).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
@@ -93,8 +95,14 @@ test('new patient can register, sign out and sign back in with a masked password
     page.getByRole('heading', { name: 'Plan your visit' }),
   ).toBeVisible();
 });
-async function login(page: Page, alias: string) {
+async function login(page: Page, alias: string, advanced = true) {
   await page.goto('/login');
+  if (advanced) {
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Simple mode' }),
+    ).toBeVisible();
+  }
   await page.getByLabel('Email or phone').fill(`${alias}@demo.test`);
   await page.getByLabel('Password', { exact: true }).fill('Demo@12345');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -596,6 +604,191 @@ test('optional intake resumes, staff escalate manually, record vitals, verify an
       earlier.close(),
     ]);
   }
+});
+
+test('Simple Mode: QR, immediate chest alert, nurse actions, live summary, anchored form and completion', async ({
+  browser,
+}) => {
+  const patient = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  const doctor = await browser.newPage({
+    viewport: { width: 1280, height: 975 },
+  });
+  const nurse = await browser.newPage({
+    viewport: { width: 1024, height: 820 },
+  });
+  const admin = await browser.newPage();
+  const click = (p: Page, name: string | RegExp) =>
+    p.getByRole('button', { name, exact: typeof name === 'string' }).click();
+  let updates = 0;
+  nurse.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => {
+      if (String(payload).includes('"queue:update"')) updates++;
+    }),
+  );
+  try {
+    await login(doctor, 'doctor.gm', false);
+    await login(nurse, 'nurse.gm', false);
+    await login(admin, 'admin');
+    await click(nurse, 'Enable sound');
+    const departments = await (
+      await admin.request.get('/api/me/departments')
+    ).json();
+    const dept = departments.find((d: { code: string }) => d.code === 'GM');
+    const poster = await (
+      await admin.request.get(`/api/departments/${dept.id}/poster`)
+    ).json();
+    await patient.goto(new URL(poster.url).pathname);
+    await click(patient, 'English');
+    await patient.getByLabel('What is your name?').fill('Demo Arun');
+    await click(patient, 'Continue');
+    await patient.getByLabel('How old are you?').fill('32');
+    await click(patient, 'Continue');
+    await click(patient, 'I agree');
+    await expect(patient.getByText('Chest pain now?')).toBeVisible();
+    await patient.screenshot({
+      path: 'test-results/screens/simple-screening.png',
+    });
+    const beforeAnswer = updates;
+    await click(patient, 'Yes');
+    await expect(
+      patient.getByText(/Please tell hospital staff now. Do not wait\./),
+    ).toBeVisible();
+    await expect(patient.getByText('Sudden face drooping?')).toBeVisible();
+    await patient.screenshot({
+      path: 'test-results/screens/simple-warning.png',
+    });
+    const number = (await patient.locator('.opMeta').innerText()).match(
+      /GM-\d+/,
+    )![0];
+    const alert = nurse.locator('.opPanel').filter({ hasText: number });
+    await expect(alert).toContainText('Chest pain now? Yes', {
+      timeout: 10000,
+    });
+    expect(updates).toBeGreaterThan(beforeAnswer);
+    await patient.reload();
+    await expect(patient.getByText('Sudden face drooping?')).toBeVisible();
+    await expect(
+      patient.getByText(/Please tell hospital staff now/),
+    ).toBeVisible();
+    await nurse.screenshot({ path: 'test-results/screens/simple-nurse.png' });
+    await click(doctor, new RegExp(number));
+    await expect(doctor.getByText('Form in progress')).toBeVisible();
+    await expect(doctor.getByText('Demo Arun · 32 years')).toBeVisible();
+    await click(nurse, /Acknowledge/);
+    await expect(alert).toContainText('Acknowledged');
+    await click(nurse, 'Record vitals');
+    await alert.getByLabel('Pulse', { exact: true }).fill('82');
+    await click(nurse, 'Save vitals');
+    await expect(doctor.getByText('82 bpm')).toBeVisible({ timeout: 10000 });
+    if (await alert.getByRole('button', { name: /Move ahead/ }).isEnabled()) {
+      await click(nurse, /Move ahead/);
+      await alert
+        .getByLabel('Reason for moving ahead')
+        .fill('Synthetic nurse review');
+      await click(nurse, 'Confirm move');
+      await expect(
+        alert.getByRole('button', { name: /Move ahead/ }),
+      ).toBeDisabled();
+    }
+    for (let i = 0; i < 4; i++) await click(patient, 'No');
+    await click(patient, 'Tell us how you feel');
+    await patient.screenshot({
+      path: 'test-results/screens/simple-problem.png',
+      fullPage: true,
+    });
+    await click(patient, 'Body pain');
+    await click(patient, 'Chest');
+    await click(patient, '7');
+    await click(patient, 'Today');
+    await click(patient, 'Skip');
+    await patient.getByLabel('Type your answer').fill('Demo allergy A');
+    await click(patient, 'Continue');
+    await click(patient, 'Submit form');
+    await expect(patient.getByText(/Answers shared/)).toBeVisible();
+    await expect(patient.locator('.opStats b').first()).toHaveText('0', {
+      timeout: 10000,
+    });
+    await patient.screenshot({
+      path: 'test-results/screens/simple-patient.png',
+      style: '.opTicket img { filter:blur(7px) }',
+      fullPage: true,
+    });
+    await expect(doctor.getByText(/Demo allergy A/)).toBeVisible({
+      timeout: 10000,
+    });
+    await expect(doctor.getByText('Body pain')).toBeVisible();
+    const anchored = admin.waitForResponse(
+      (r) => r.url().endsWith('/anchors/run') && r.status() === 200,
+    );
+    await click(admin, 'Run anchoring now');
+    await anchored;
+    await expect(doctor.getByText('Record protected')).toBeVisible({
+      timeout: 12000,
+    });
+    await click(doctor, 'Verify');
+    await expect(doctor.getByText('Unchanged')).toBeVisible();
+    await doctor.screenshot({
+      path: 'test-results/screens/simple-doctor.png',
+      fullPage: true,
+    });
+    for (const page of [doctor, nurse, patient]) {
+      const original = page.viewportSize()!;
+      for (const width of [320, 390, 768, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          ),
+          `${page.url()} at ${width}`,
+        ).toBeLessThanOrEqual(0);
+      }
+      await page.setViewportSize(original);
+    }
+    await click(doctor, 'Call next');
+    await expect(doctor.locator('.opMeta')).toContainText(`${number} · CALLED`);
+    await click(doctor, /Start/);
+    await expect(doctor.locator('.opMeta')).toContainText('IN CONSULTATION');
+    await click(doctor, /Complete/);
+    await expect(alert).toHaveCount(0, { timeout: 10000 });
+    await expect(patient.getByText('COMPLETED')).toBeVisible({
+      timeout: 10000,
+    });
+  } finally {
+    await Promise.all([
+      doctor.close(),
+      nurse.close(),
+      patient.close(),
+      admin.close(),
+    ]);
+  }
+});
+test('kiosk resets a queue-only visit without saving an identity or a QR', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/kiosk');
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  await button('English').click();
+  await button('General Medicine').click();
+  await page.getByLabel('What is your name?').fill('Kiosk example');
+  await button('Continue').click();
+  await page.getByLabel('How old are you?').fill('29');
+  await button('Continue').click();
+  await button('Ticket only · Do not share').click();
+  await expect(page.getByAltText('Ticket QR')).toBeVisible();
+  await expect(page.locator('.opStats b').last()).toHaveText(
+    /^(< 5|≈ \d+|\d+–[1-9]\d*) min$/,
+  );
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  await page.clock.fastForward(46000);
+  await expect(button('English')).toBeVisible();
+  await expect(page.getByAltText('Ticket QR')).toHaveCount(0);
+  await button('English').click();
+  await button('General Medicine').click();
+  await expect(page.getByLabel('What is your name?')).toHaveValue('');
 });
 
 async function uploadScan(patient: Page) {

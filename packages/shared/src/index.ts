@@ -77,6 +77,8 @@ export type VisitItem = {
   acknowledged: boolean;
 };
 export type VisitView = {
+  profile?: { name: string; age: number };
+  formState?: 'pending' | 'protected';
   revision: number;
   status: TokenStatus;
   escalated: boolean;
@@ -111,12 +113,15 @@ export const bodyAreas = [
   'Other',
   'None',
 ] as const;
+// Ask the main problem before area and pain while retaining earlier question IDs.
+export const simpleSteps = [0, 1, 2, 3, 4, 7, 5, 6, 8, 9, 10] as const;
 export type IntakeProgress = {
   step: number;
   warning: boolean;
   tokenNumber: string;
 };
 export type StaffAlert = {
+  departmentId: string;
   id: string;
   tokenNumber: string;
   department: string;

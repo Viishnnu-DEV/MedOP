@@ -28,7 +28,7 @@ export const mockVoice: Dictation = (text, done) => {
 export const browserVoice: Dictation | undefined = Recognition
   ? (text, done, failed) => {
       const input = new Recognition();
-      input.lang = locale;
+      input.lang = `${document.documentElement.lang}-IN`;
       input.onresult = (e) =>
         text(e.results[0]?.[0]?.transcript.slice(0, 400) ?? '');
       input.onerror = failed;

@@ -1,5 +1,13 @@
 # Architecture
 
+## Simple Mode
+
+The existing poster resolves hospital and department. `POST /api/simple/start` creates a guest principal, restricted session, numbered token and issuance event in the same transaction. With sharing enabled it appends two scoped consent grants and an encrypted first visit entry for the profile. Guest identity is not a permanent login. `GET /api/simple/ticket` reuses queue position and wait calculations. `POST /api/simple/end` revokes the guest session.
+
+`POST /api/simple/answer` locks the ticket, checks active ownership and consent, and accepts one ordered answer or final submission. The first five use the original rules. Only later questions allow a skipped value. A repeated identical step is safe to retry. Socket.IO publishes only existing refresh hints after commit. Staff re-fetch through assignment-checked endpoints. The alert and summary polling fallback is four seconds; guest ticket polling is five seconds.
+
+Submission creates one private commitment on the encrypted guest profile entry. The preimage is UTF-8 JSON of `["OP-FORM-1", salt, encryptedProfile, [[step, encryptedAnswer], ...]]` in numeric question order. The independent random 32-byte salt is encrypted with a distinct authenticated context. The existing private batch worker anchors the Keccak-256 commitment via a Merkle root. `GET /api/simple/verify/:id` rechecks doctor assignment, visit state and consent, recomputes the hash and uses the existing proof and chain verifier. Measurements, acknowledgement, order changes, doctor corrections and notes do not rewrite patient input. No new contract or schema migration is needed.
+
 ## Phase 6 · Visit exchange
 
 `GET /api/exchange/:id` and `GET /api/exchange/:id/fhir` require ownership and current questionnaire permission for the hospital and exact profile. Today's active tickets and completed visits are eligible. This patient path does not extend the staff access window. `POST` writes an encrypted `ayush` response or `sandbox` link decision after a revision check and token lock. The staff operation schema excludes both. AYUSH input also requires care-team permission and a waiting or called ticket. The assigned doctor can verify or correct individual items in consultation. No new queue transitions or blockchain payloads.

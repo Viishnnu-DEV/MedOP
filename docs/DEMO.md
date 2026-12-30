@@ -1,5 +1,18 @@
 # Demonstrate one outpatient visit
 
+## Simple Mode
+
+1. Start `npm run dev`. Open the app in **separate browser profiles** for each role. Only use fictional inputs. Sign in at `/login` as `nurse.gm@demo.test` and `doctor.gm@demo.test` with the local seed password `Demo@12345`. On the nurse screen select **Enable sound**. Keep both desks open and online.
+2. On a phone-sized browser open `/`, choose a language and **General Medicine**. Alternatively, use the **Check-in poster** in reception: `/check-in/:id` selects the department for you. For a shared terminal use `/kiosk` or `/kiosk/:id` with that same poster identifier in a dedicated, signed-out browser. A phone needs a reachable HTTPS origin, not the computer's localhost.
+3. Enter `Demo Arun`, age `32`. Choose **I agree**. The system issues the ticket and prepares the private questionnaire together. Choosing **Ticket only** instead skips clinical collection.
+4. Answer **Yes** to chest pain. Stop here to show that the patient warning, ticket number, nurse alert and doctor summary are already available before submission. No answer automatically changes queue order. The warning says **Please tell hospital staff now. Do not wait.** An offline screen cannot guarantee delivery.
+5. Nurse: **Acknowledge → Record vitals**, enter pulse `82` and save. Check the doctor screen without refreshing. To demonstrate **Move ahead**, first create another ordinary waiting ticket in a separate profile before step 3. Enter an invented reason and confirm. The number stays the same.
+6. Continue the synthetic test with four **No** answers. Show the QR, choose **Tell us how you feel → Body pain → Chest → 7 → Today**. Skip medicines, enter `Demo allergy A`, continue and submit. Check the patient ticket, ahead count and approximate wait. Zero ahead has no numeric estimate. A QR identifies a ticket, not a person.
+7. Doctor: select the same ticket. Check the allergy, flagged answer, duration, pain and pulse. **Verify** may return **Pending**. Wait for the automatic worker or sign in as `admin@demo.test` in another profile, enable **Advanced** and click **Run anchoring now**. Recheck **Verify → Unchanged**. A mismatch is **Changed**, requiring investigation. **Unavailable** means the check could not complete. The queue continues independently.
+8. **Call next** operates on queue order, not whichever ticket is selected. Check the returned number, then **Start → Complete**. Private access closes on completion. On the kiosk, keep the number and press **Done**. The final screen resets after 45 seconds of inactivity; unfinished screens reset after 90 seconds. Reset clears the local session, not an already issued ticket or staff alert.
+
+For the account-based walkthroughs below, enable **Advanced** in each relevant tab before signing in.
+
 ## Full demo · From input to export
 
 Run `npm run dev` with Docker Desktop running. Open `http://localhost:5173` in separate browser profiles for each role. All seeded demo accounts use `Demo@12345`. Use invented examples only. Keep the same ticket throughout; its number depends on today's counter.

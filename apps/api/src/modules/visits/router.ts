@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db } from '../../db';
 import { authenticated, roles } from '../../middleware/auth';
 import { validate, HttpError } from '../../middleware/http';
-import { publish } from '../../realtime/events';
+import { publish, refreshCare } from '../../realtime/events';
 import { limit } from '../auth/router';
 import { append } from '../audit/append';
 import { requireConsent } from '../consent/service';
@@ -68,7 +68,16 @@ async function visit(
       where: { id: tokenId },
       include: {
         department: { select: { publicRef: true } },
-        entries: { orderBy: { revision: 'asc' } },
+        entries: {
+          orderBy: { revision: 'asc' },
+          include: {
+            signature: {
+              select: {
+                proof: { select: { anchor: { select: { status: true } } } },
+              },
+            },
+          },
+        },
         intake: {
           orderBy: { step: 'asc' },
           include: { acknowledgement: { select: { createdAt: true } } },
@@ -94,6 +103,14 @@ async function visit(
       return {
         view: {
           ...staffRecord(record(t.intake, t.entries, doctor)),
+          ...(doctor && t.entries[0]?.signature
+            ? {
+                formState:
+                  t.entries[0].signature.proof?.anchor.status === 'CONFIRMED'
+                    ? 'protected'
+                    : 'pending',
+              }
+            : {}),
           status: t.status,
           revision,
           canMove,
@@ -144,16 +161,17 @@ async function visit(
       eventId,
     });
     await tx.visitEntry.create({ data: { ...meta, envelope } });
-    return { changed: op.kind === 'move' ? summary(t) : undefined };
+    return { changed: summary(t) };
   });
 }
 function staffRecord({
+  profile,
   items,
   history,
   assessment,
   followUp,
 }: ReturnType<typeof record>) {
-  return { items, history, assessment, followUp };
+  return { profile, items, history, assessment, followUp };
 }
 visitRouter.get(path, validate(undefined, params, query), async (_req, res) => {
   const result = await visit(
@@ -174,7 +192,10 @@ visitRouter.post(
       res.locals.input.query.date,
       res.locals.input.body,
     );
-    if (result.changed) publish(result.changed);
+    if (result.changed) {
+      if (res.locals.input.body.kind === 'move') publish(result.changed);
+      else refreshCare(result.changed);
+    }
     res.sendStatus(204);
   },
 );

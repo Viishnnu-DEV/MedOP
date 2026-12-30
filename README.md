@@ -6,7 +6,15 @@
 
 Patients request a digital outpatient token and follow their queue. Staff manage consultations. Auditors can independently check a queue event against a Merkle root recorded by a small Solidity contract. PostgreSQL is the operational source of truth; blockchain adds auditability, not speed.
 
-## MEDRECALL integration · queue and consent
+## Simple Mode · start here
+
+With Docker running, use `npm ci` on first install, then `npm run dev`. Open [patient check-in](http://localhost:5173/), [shared kiosk](http://localhost:5173/kiosk) or [staff sign-in](http://localhost:5173/login) in separate browser profiles. Use **synthetic data only**. Select **Advanced** to open the previous application in this tab.
+
+Choose **General Medicine** or scan the department poster. Enter a fictional name and age and agree to share, or choose a ticket without sharing. A saved **Yes** to any of five fixed questions alerts assigned staff immediately, even if the form stops there. Use a connected nurse desk and select **Enable sound**. **Please tell hospital staff now. Do not wait.** Only authorized staff can move a ticket, with a reason. The rules are for demonstration, not clinical decisions.
+
+The doctor can read the live summary and **Verify** the submitted form. Only a random batch ID and a Merkle root are sent to the contract. See [the Simple Mode demo](docs/DEMO.md#simple-mode) for steps and expected results.
+
+## Advanced · MEDRECALL integration, queue and consent
 
 **Demo data only.** Patients can manage separate questionnaire, care-team, document storage and text extraction permissions before requesting a token. Decisions are scoped to the hospital and selected profile. The API enforces withdrawal immediately, independently of blockchain availability. The nurse desk shows today's active numbers and arrival status in assigned departments only.
 

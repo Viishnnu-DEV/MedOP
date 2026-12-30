@@ -89,7 +89,27 @@ export function realtime(server: HttpServer) {
         socket.disconnect(true);
       }
     }
+    async function refresh(
+      value: Pick<Notice, 'departmentId' | 'serviceDate'>,
+    ) {
+      if (!socket.rooms.has(`d:${value.departmentId}:${value.serviceDate}`))
+        return;
+      try {
+        const actor = await auth.current(token);
+        if (
+          (actor.role === 'DOCTOR' || actor.role === 'NURSE') &&
+          (await authorized(value))
+        )
+          socket.emit('queue:update', value);
+      } catch {
+        socket.disconnect(true);
+      }
+    }
     changes.on('change', notify);
-    socket.once('disconnect', () => changes.off('change', notify));
+    changes.on('care', refresh);
+    socket.once('disconnect', () => {
+      changes.off('change', notify);
+      changes.off('care', refresh);
+    });
   });
 }

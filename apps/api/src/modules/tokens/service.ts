@@ -61,7 +61,15 @@ export function scope(actor: Actor): Prisma.OpTokenWhereInput {
       : {}),
   };
 }
-export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
+export async function issue(
+  actor: Actor,
+  input: z.infer<typeof issueInput>,
+  guest?: {
+    email: string;
+    passwordHash: string;
+    initialize: (tx: Prisma.TransactionClient, token: OpToken) => Promise<void>;
+  },
+) {
   if (input.dependentId && actor.role !== 'PATIENT') throw forbidden();
   if (
     actor.role === 'PATIENT'
@@ -111,8 +119,16 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
               (!window || clock < window[0] || clock >= window[1]))
           )
             throw conflict();
-          const patient =
-            input.walkIn && passwordHash
+          const patient = guest
+            ? await tx.user.create({
+                data: {
+                  id: actor.id,
+                  displayName: 'Guest',
+                  email: guest.email,
+                  passwordHash: guest.passwordHash,
+                },
+              })
+            : input.walkIn && passwordHash
               ? await tx.user.create({
                   data: {
                     email: input.walkIn.email,
@@ -135,7 +151,7 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
                   },
                 });
           if (!patient) throw missing();
-          if (!input.dependentId)
+          if (!input.dependentId && !guest)
             await tx.$executeRaw`INSERT INTO hospital_patients(hospital_id,patient_id)
               VALUES (${d.hospitalId}::uuid,${patient.id}::uuid)
               ON CONFLICT (hospital_id, patient_id) DO NOTHING`;
@@ -167,6 +183,7 @@ export async function issue(actor: Actor, input: z.infer<typeof issueInput>) {
               qrExpiresAt,
             },
           });
+          if (guest) await guest.initialize(tx, t);
           await append(tx, t, d.publicRef, actor.id, 'TOKEN_ISSUED', null);
           if (!ahead) await notifyNext(tx, t);
           return t;

@@ -62,7 +62,16 @@ export const operation = z.discriminatedUnion('kind', [
 ]);
 export type Operation = z.infer<typeof operation>;
 // The staff request schema never accepts patient actions.
-const stored = z.object({ op: z.union([operation, patientAction]) });
+export const guestProfile = z
+  .object({
+    kind: z.literal('guest'),
+    name: text.max(80),
+    age: z.number().int().min(0).max(120),
+  })
+  .strict();
+const stored = z.object({
+  op: z.union([operation, patientAction, guestProfile]),
+});
 const labels = [
   'Chest pain',
   'Face drooping',
@@ -115,10 +124,14 @@ export function record(
   const history: VisitView['history'] = [];
   let notes: Pick<VisitView, 'assessment' | 'followUp'> = {};
   let sandbox = false;
+  let profile: { name: string; age: number } | undefined;
   if (doctor)
     for (const answer of answers) {
       const data = readAnswer(answer);
-      const label = labels[answer.step] ?? data.question;
+      const label =
+        data.question === 'How long?'
+          ? 'Duration'
+          : (labels[answer.step] ?? data.question);
       const value =
         typeof data.value === 'boolean'
           ? data.value
@@ -179,6 +192,7 @@ export function record(
       });
     }
     if (!doctor) continue;
+    if (op.kind === 'guest') profile = { name: op.name, age: op.age };
     if (op.kind === 'sandbox') sandbox = op.linked;
     if (op.kind === 'ayush') {
       for (const field of Object.keys(
@@ -224,6 +238,7 @@ export function record(
     }
   }
   return {
+    profile,
     sandbox,
     items: [...items.values()],
     history: history.sort((a, b) => b.at.localeCompare(a.at)),
