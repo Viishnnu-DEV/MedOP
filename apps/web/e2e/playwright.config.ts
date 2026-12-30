@@ -5,7 +5,11 @@ const localChrome =
 export default defineConfig({
   testDir: '.',
   testMatch:
-    process.env.OP_MEASURE === '1' ? 'measure.spec.ts' : 'smoke.spec.ts',
+    process.env.OP_MEASURE === '1'
+      ? 'measure.spec.ts'
+      : process.env.ONE_ONLY === '1'
+        ? 'z-one.spec.ts'
+        : ['smoke.spec.ts', 'z-one.spec.ts'],
   workers: 1,
   timeout: 180000,
   use: {
